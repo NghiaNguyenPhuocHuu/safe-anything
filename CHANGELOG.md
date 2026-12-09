@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Code: `code.cors-wildcard` now reads the two other ways the header is written: PHP's
+  `header("Access-Control-Allow-Origin: *")`, where the `*` has no quote of its own, and the
+  assignment `response.headers["Access-Control-Allow-Origin"] = "*"`. A fixed origin stays
+  quiet (#332).
+
 - MCP: `scan` with an empty or whitespace-only `path` now answers "`path` is required" and runs no
   scan, instead of " does not exist" (#341).
 
