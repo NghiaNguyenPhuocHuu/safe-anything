@@ -11,7 +11,7 @@ services:
     ipc: 'host'
   agent:
     network_mode: host # needs the host's ports
-  sidecar: { image: busybox:1.36, network_mode: host }
+  sidecar: { image: "busybox:1.36", network_mode: host }
   web:
     image: nginx:1.27
     network_mode: bridge
@@ -25,3 +25,10 @@ services:
     entrypoint: ["sh", "-c", "echo {pid: host}"]
     healthcheck: { test: 'echo {ipc: host}', interval: 10s }
   mixed: { command: "a, b", network_mode: host }
+  split: {image: busybox, command: "echo
+    ", network_mode: host}
+  apostrophe: {image: busybox, labels: {note: a 'quote}, network_mode: host}
+  apostrophe-priv: {image: busybox, labels: {note: a 'quote}, privileged: true}
+  split-text:
+    command: "echo
+      {pid: host}"

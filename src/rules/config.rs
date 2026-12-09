@@ -132,6 +132,7 @@ fn read_flow<'a>(
     parent: &'a str,
     key: &'a str,
     scripts: &mut Vec<QuotedScript>,
+    quoted_values: &mut Vec<(usize, usize)>,
 ) -> usize {
     let bytes = src.as_bytes();
     let mut levels: Vec<FlowLevel> = Vec::new();
@@ -189,6 +190,9 @@ fn read_flow<'a>(
                 let to = scalar_end(bytes, at);
                 at = to + usize::from(quoted);
                 scalar = src[from..to].trim_end();
+                if quoted {
+                    quoted_values.push((from, to));
+                }
                 if quoted && one_line_script(above, owner) {
                     scripts.push(QuotedScript {
                         start: from,
@@ -209,10 +213,20 @@ struct Layout {
     lines: Vec<Held>,
     /// In file order.
     quoted_scripts: Vec<QuotedScript>,
+    /// Every quoted value, from after its opening quote to its closing one, in file order.
+    quoted: Vec<(usize, usize)>,
+}
+
+impl Layout {
+    fn in_quotes(&self, at: usize) -> bool {
+        let next = self.quoted.partition_point(|&(_, end)| end <= at);
+        self.quoted.get(next).is_some_and(|&(start, _)| start <= at)
+    }
 }
 
 fn workflow_layout(text: &Text) -> Layout {
     let mut quoted_scripts = Vec::new();
+    let mut quoted = Vec::new();
     // Where the quoted value, `{ ... }` or `[ ... ]` being read ends.
     let mut read_to = 0;
     let mut lines = vec![Held::Data; text.line_of(text.src.len()) + 1];
@@ -290,9 +304,17 @@ fn workflow_layout(text: &Text) -> Layout {
             let mut owners = keys.iter().rev().map(|k| k.1);
             let key = owners.next().unwrap_or("");
             let parent = owners.next().unwrap_or("");
-            read_to = read_flow(text.src, start, parent, key, &mut quoted_scripts);
+            read_to = read_flow(
+                text.src,
+                start,
+                parent,
+                key,
+                &mut quoted_scripts,
+                &mut quoted,
+            );
         } else if value.starts_with(['\'', '"']) {
             read_to = scalar_end(text.src.as_bytes(), start);
+            quoted.push((start + 1, read_to));
             if script {
                 // `afterBuild: "..."` is a script only on the lines below the key.
                 let below = *held != Held::Script;
@@ -328,6 +350,7 @@ fn workflow_layout(text: &Text) -> Layout {
     Layout {
         lines,
         quoted_scripts,
+        quoted,
     }
 }
 
@@ -955,13 +978,6 @@ fn gives_outside_text(expr: &str, quote: &str) -> bool {
 /// a quoted scalar. A quote opens only where a scalar can start, so an apostrophe inside a plain
 /// word does not hide a comment.
 fn yaml_comment_start(line: &str) -> Option<usize> {
-    yaml_find(line, |b, i| {
-        b[i] == b'#' && (i == 0 || matches!(b[i - 1], b' ' | b'\t'))
-    })
-}
-
-/// The first byte of a YAML line, outside a quoted value, for which `stop` is true.
-fn yaml_find(line: &str, stop: impl Fn(&[u8], usize) -> bool) -> Option<usize> {
     let b = line.as_bytes();
     let mut quote = None;
     let mut scalar_start = true;
@@ -975,7 +991,7 @@ fn yaml_find(line: &str, stop: impl Fn(&[u8], usize) -> bool) -> Option<usize> {
                 scalar_start = false;
             }
             (Some(_), _) => {}
-            (None, _) if stop(b, i) => return Some(i),
+            (None, b'#') if i == 0 || matches!(b[i - 1], b' ' | b'\t') => return Some(i),
             (None, b'"' | b'\'') if scalar_start => quote = Some(b[i]),
             (None, b' ' | b'\t' | b'-' | b'[' | b'{' | b',' | b':') => scalar_start = true,
             (None, _) => scalar_start = false,
@@ -1318,9 +1334,14 @@ pub fn keep(file: &FileInfo, text: &Text, f: &Finding, hcl: &mut HclWalk) -> boo
             } else {
                 &HOST_ACCESS
             };
+            let start = text.line_start(f.line);
+            let layout = hcl
+                .facts
+                .layout
+                .get_or_insert_with(|| workflow_layout(text));
             // Not `command: "echo {privileged: true}"`, which only holds the text.
             rule.find_iter(code)
-                .any(|m| yaml_find(code, |_, i| i == m.start()).is_some())
+                .any(|m| !layout.in_quotes(start + m.start()))
         }
         "config.tf-open-ingress" => {
             let line = text.line(f.line);
@@ -1457,13 +1478,6 @@ mod tests {
         ] {
             assert_eq!(yaml_comment_start(line), at, "{line}");
         }
-        // Outside quotes: the `{` after a closed value, not the one inside it.
-        let line = r#"a: "x {y", 'it''s {z', {w"#;
-        let outside = |at| yaml_find(line, |_, i| i == at).is_some();
-        assert_eq!(
-            [line.find("{y"), line.find("{z"), line.find("{w")].map(|at| outside(at.unwrap())),
-            [false, false, true]
-        );
     }
 
     #[test]
