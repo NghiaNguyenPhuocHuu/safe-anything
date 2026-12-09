@@ -955,6 +955,13 @@ fn gives_outside_text(expr: &str, quote: &str) -> bool {
 /// a quoted scalar. A quote opens only where a scalar can start, so an apostrophe inside a plain
 /// word does not hide a comment.
 fn yaml_comment_start(line: &str) -> Option<usize> {
+    yaml_find(line, |b, i| {
+        b[i] == b'#' && (i == 0 || matches!(b[i - 1], b' ' | b'\t'))
+    })
+}
+
+/// The first byte of a YAML line, outside a quoted value, for which `stop` is true.
+fn yaml_find(line: &str, stop: impl Fn(&[u8], usize) -> bool) -> Option<usize> {
     let b = line.as_bytes();
     let mut quote = None;
     let mut scalar_start = true;
@@ -968,7 +975,7 @@ fn yaml_comment_start(line: &str) -> Option<usize> {
                 scalar_start = false;
             }
             (Some(_), _) => {}
-            (None, b'#') if i == 0 || matches!(b[i - 1], b' ' | b'\t') => return Some(i),
+            (None, _) if stop(b, i) => return Some(i),
             (None, b'"' | b'\'') if scalar_start => quote = Some(b[i]),
             (None, b' ' | b'\t' | b'-' | b'[' | b'{' | b',' | b':') => scalar_start = true,
             (None, _) => scalar_start = false,
@@ -1311,7 +1318,9 @@ pub fn keep(file: &FileInfo, text: &Text, f: &Finding, hcl: &mut HclWalk) -> boo
             } else {
                 &HOST_ACCESS
             };
-            rule.is_match(code)
+            // Not `command: "echo {privileged: true}"`, which only holds the text.
+            rule.find_iter(code)
+                .any(|m| yaml_find(code, |_, i| i == m.start()).is_some())
         }
         "config.tf-open-ingress" => {
             let line = text.line(f.line);
@@ -1448,6 +1457,13 @@ mod tests {
         ] {
             assert_eq!(yaml_comment_start(line), at, "{line}");
         }
+        // Outside quotes: the `{` after a closed value, not the one inside it.
+        let line = r#"a: "x {y", 'it''s {z', {w"#;
+        let outside = |at| yaml_find(line, |_, i| i == at).is_some();
+        assert_eq!(
+            [line.find("{y"), line.find("{z"), line.find("{w")].map(|at| outside(at.unwrap())),
+            [false, false, true]
+        );
     }
 
     #[test]
