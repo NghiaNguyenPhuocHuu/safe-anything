@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Config: `config.k8s-host-access` now also reports Docker Compose's `network_mode: host`,
+  `pid: host` and `ipc: host`, which share the host's network, process and IPC namespaces like
+  Kubernetes' `hostNetwork`, `hostPID` and `hostIPC`. Other values (`bridge`,
+  `service:monitor`, `container:db`) and commented-out lines stay quiet (#368).
 - MCP: `safe-anything mcp --offline` starts the server offline. Every `scan` then skips the
   dependency check whatever the call passes, `tools/list` leaves `offline` out of the `scan`
   schema and says so in its description, and each report still shows the dependency check as

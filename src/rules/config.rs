@@ -460,10 +460,11 @@ pub static RULES: &[Rule] = &[
         "config.k8s-host-access",
         High,
         yaml,
-        r#"(?m)(?:^[ \t]*(?:-[ \t]+)?|[{,][ \t]*)["']?host(?:Network|PID|IPC)["']?[ \t]*:[ \t]*(?:(?i:true)\b|"(?i:true)"|'(?i:true)')"#,
+        // Kubernetes `hostNetwork: true`, or Compose `network_mode: host` (not `host-gateway`).
+        r#"(?m)(?:^[ \t]*(?:-[ \t]+)?|[{,][ \t]*)["']?(?:host(?:Network|PID|IPC)["']?[ \t]*:[ \t]*(?:(?i:true)\b|"(?i:true)"|'(?i:true)')|(?:network_mode|pid|ipc)["']?[ \t]*:[ \t]*(?:"host"|'host'|host(?:[ \t]*[,}]|[ \t]+#|[ \t]*\r?$)))"#,
         None,
-        "The pod shares the host's network, process or IPC namespace.",
-        "Remove hostNetwork/hostPID/hostIPC unless the workload truly needs it."
+        "The pod or container shares the host's network, process or IPC namespace.",
+        "Remove hostNetwork/hostPID/hostIPC, or network_mode/pid/ipc: host in Compose, unless the workload truly needs it."
     ),
     rule!(
         "config.tf-open-ingress",
