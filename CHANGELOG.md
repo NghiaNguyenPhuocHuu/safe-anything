@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- MCP: `safe-anything mcp --offline` starts the server offline. Every `scan` then skips the
+  dependency check whatever the call passes, `tools/list` leaves `offline` out of the `scan`
+  schema and says so in its description, and each report still shows the dependency check as
+  `skipped`. Thanks to @balerdis for the report (#307).
+
 - Code: `code.command-injection` for JVM languages now also flags `ProcessBuilder` and `.command(...)`
   shell invocations (`"sh"`/`"bash"`/`"cmd.exe"` with `"-c"`/`"/c"`, direct, list-wrapped, or built
   with `.add(...)`), multi-argument or variable-concatenated `Runtime.getRuntime().exec(...)`, and
