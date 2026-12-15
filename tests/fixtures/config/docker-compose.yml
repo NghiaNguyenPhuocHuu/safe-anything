@@ -57,3 +57,9 @@ services:
         target: /run/containerd/containerd.sock
       # - /run/k3s/containerd/containerd.sock:/run/containerd/containerd.sock
       - /etc/crio/crio.conf:/etc/crio/crio.conf:ro
+  closing-quote:
+    image: busybox
+    command: "echo
+"
+    network_mode: host
+    privileged: true

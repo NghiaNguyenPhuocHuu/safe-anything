@@ -313,14 +313,16 @@ fn workflow_layout(text: &Text) -> Layout {
                 &mut quoted,
             );
         } else if value.starts_with(['\'', '"']) {
-            read_to = scalar_end(text.src.as_bytes(), start);
-            quoted.push((start + 1, read_to));
+            let end = scalar_end(text.src.as_bytes(), start);
+            // Past the closing quote, so a line that starts with it is not read as a new value.
+            read_to = end + 1;
+            quoted.push((start + 1, end));
             if script {
                 // `afterBuild: "..."` is a script only on the lines below the key.
                 let below = *held != Held::Script;
                 quoted_scripts.push(QuotedScript {
                     start: if below { start + value.len() } else { start },
-                    end: read_to,
+                    end,
                     quote: value.as_bytes()[0],
                 });
             }
