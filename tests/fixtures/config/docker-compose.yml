@@ -63,3 +63,5 @@ services:
 "
     network_mode: host
     privileged: true
+  apostrophe-comment: {image: busybox, labels: {note: a 'quote}} # {pid: host}
+  apostrophe-comment-priv: {image: busybox, labels: {note: a 'quote}} # {privileged: true}

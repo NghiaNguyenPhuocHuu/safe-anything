@@ -1039,6 +1039,8 @@ fn yaml_comment_start(line: &str) -> Option<usize> {
     let b = line.as_bytes();
     let mut quote = None;
     let mut scalar_start = true;
+    // In an anchor, tag or `?`, after which the value starts.
+    let mut property = false;
     let mut i = 0;
     while i < b.len() {
         match (quote, b[i]) {
@@ -1051,7 +1053,13 @@ fn yaml_comment_start(line: &str) -> Option<usize> {
             (Some(_), _) => {}
             (None, b'#') if i == 0 || matches!(b[i - 1], b' ' | b'\t') => return Some(i),
             (None, b'"' | b'\'') if scalar_start => quote = Some(b[i]),
-            (None, b' ' | b'\t' | b'-' | b'[' | b'{' | b',' | b':') => scalar_start = true,
+            (None, b'&' | b'!' | b'?') if scalar_start => {
+                property = true;
+                scalar_start = false;
+            }
+            // A space inside plain text, as in `a 'b`, does not start a new value.
+            (None, b' ' | b'\t') => scalar_start |= std::mem::take(&mut property),
+            (None, b'-' | b'[' | b'{' | b',' | b':') => scalar_start = true,
             (None, _) => scalar_start = false,
         }
         i += 1;
@@ -1772,6 +1780,11 @@ mod tests {
             ("a: \"b \\\" # c\" # d", Some(14)),
             ("a: 'it''s # c' # d", Some(15)),
             ("a: it's # c", Some(8)),
+            ("a: it 's # c", Some(9)),
+            ("{a: b 'c} # d", Some(10)),
+            ("a: &x 'b # c' # d", Some(14)),
+            ("a: !!str 'b # c' # d", Some(17)),
+            ("? 'a # b'", None),
             ("- \"a\": 'x'", None),
             ("", None),
         ] {
