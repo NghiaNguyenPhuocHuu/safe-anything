@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Code: `code.command-injection` now reports a PHP backtick command that starts its own line on that
+  line, not on the line above (#661 by @tannn86).
 - Code: `code.weak-cipher` now also reports Ruby's per-cipher classes: `OpenSSL::Cipher::AES.new(128, :ECB)`,
   `AES128/192/256.new(:ECB)`, and `OpenSSL::Cipher::RC4.new`, `RC2.new` and `BF.new` (#654 by @tannn86).
 - Code: `code.sql-injection` now also reports a `format!` query passed to Rust's `query_one`,
