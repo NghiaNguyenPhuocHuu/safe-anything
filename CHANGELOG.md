@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Code: `code.path-traversal` now also reports JavaScript write and remove calls with a request value in
+  the path: `writeFile`, `writeFileSync`, `appendFile`, `appendFileSync`, `createWriteStream`, `rm` and
+  `rmSync` (#660 by @tannn86).
 - Code: `code.command-injection` now reports a PHP backtick command that starts its own line on that
   line, not on the line above (#661 by @tannn86).
 - Code: `code.weak-cipher` now also reports Ruby's per-cipher classes: `OpenSSL::Cipher::AES.new(128, :ECB)`,
