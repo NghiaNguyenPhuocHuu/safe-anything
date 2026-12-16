@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Code: `code.command-injection` in Rust now also reports `Command::new` with `zsh`, `dash`, `powershell`
+  or `pwsh` followed by `-c` or `-Command`, not only `sh`, `bash` and `cmd` (#657 by @tannn86).
 - Code: `code.path-traversal` in Python now also reports paths built with `%` tuple values or
   positional and keyword `.format()` request values (#659 by @leninworld).
 - Agent: Roo Code commands (`.roo/commands/`) and mode rules (`.roo/rules-<mode>/`, like `.roo/rules-code/`)
