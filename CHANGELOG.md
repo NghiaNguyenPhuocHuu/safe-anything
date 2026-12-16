@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Code: `code.sql-injection` now also reports a `format!` query passed to Rust's `query_one`,
+  `query_opt` and `prepare_cached` (#653 by @tannn86).
 - Code: `code.weak-hash` now also reports .NET's `IncrementalHash.CreateHash(HashAlgorithmName.MD5)` /
   `...SHA1)` and `HashAlgorithm.Create("MD5")` / `HashAlgorithm.Create("SHA1")` (#658 by @tannn86).
 - Agent: OpenCode custom commands and agents (`.opencode/commands/*.md`, `.opencode/agents/*.md`, and the
