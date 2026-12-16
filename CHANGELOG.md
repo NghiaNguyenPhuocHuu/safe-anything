@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Code: `code.weak-cipher` now also reports Ruby's per-cipher classes: `OpenSSL::Cipher::AES.new(128, :ECB)`,
+  `AES128/192/256.new(:ECB)`, and `OpenSSL::Cipher::RC4.new`, `RC2.new` and `BF.new` (#654 by @tannn86).
 - Code: `code.sql-injection` now also reports a `format!` query passed to Rust's `query_one`,
   `query_opt` and `prepare_cached` (#653 by @tannn86).
 - Code: `code.weak-hash` now also reports .NET's `IncrementalHash.CreateHash(HashAlgorithmName.MD5)` /
