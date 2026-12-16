@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Code: `code.path-traversal` in Python now also reports paths built with `%` tuple values or
+  positional and keyword `.format()` request values (#659 by @leninworld).
 - Agent: Roo Code commands (`.roo/commands/`) and mode rules (`.roo/rules-<mode>/`, like `.roo/rules-code/`)
   are now read as agent files, so prompt injection in them is reported like in `.roo/rules/` (#656 by @tridev-tej).
 - Code: `code.path-traversal` now also reports JavaScript write and remove calls with a request value in
