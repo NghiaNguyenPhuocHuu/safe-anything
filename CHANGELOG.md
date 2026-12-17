@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Agent: `agent.sensitive-file-access` now also reports a home folder written out in full
+  (`/root/`, `/home/<name>/`, `/Users/<name>/`, `C:\Users\<name>\`) before every known credential
+  file, not just `.ssh` (`/root/.kube/config`, `/Users/user/.npmrc`) (#663 by @tannn86).
 - Code: `code.unsafe-deserialization` no longer reports `yaml.load` with `BaseLoader` or `CBaseLoader`,
   by name or by position, since they build no Python objects (#655 by @tannn86).
 - Code: `code.command-injection` in Rust now also reports `Command::new` with `zsh`, `dash`, `powershell`
