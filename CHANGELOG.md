@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Code: `code.xss-raw-html` now has a Laravel Blade entry: `{!! ... !!}` in `.blade.php` views, except `e(...)`,
+  `htmlspecialchars(...)`, `nl2br(e(...))`, a quoted literal, `@{!! ... !!}` and `{{-- --}}` comments (#652 by @tannn86).
 - Agent: `agent.sensitive-file-access` now also reports a home folder written out in full
   (`/root/`, `/home/<name>/`, `/Users/<name>/`, `C:\Users\<name>\`) before every known credential
   file, not just `.ssh` (`/root/.kube/config`, `/Users/user/.npmrc`) (#663 by @tannn86).
