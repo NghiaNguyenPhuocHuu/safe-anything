@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Code: `code.command-injection` in Go now also reports `exec.CommandContext` when the context argument
+  is a call or field expression (such as `r.Context()` or `context.Background()`), and `exec.Command` /
+  `exec.CommandContext` with `zsh`, `dash`, `powershell` or `pwsh` followed by `-c` or `-Command` (#680 by @brixtonpham).
 - Code: `code.weak-cipher` now has a Rust entry: RustCrypto's `Des`, `TdesEde2/3`, `TdesEee2/3` and `Rc4`
   constructors (`::new`, `::new_from_slice`) and the ECB types `ecb::Encryptor`, `ecb::Decryptor` and
   `Ecb<..>`. `Aes256Gcm` and `cbc::Encryptor` stay quiet (#679 by @tannn86).
