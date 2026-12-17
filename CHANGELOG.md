@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Code: `code.weak-cipher` now has a Rust entry: RustCrypto's `Des`, `TdesEde2/3`, `TdesEee2/3` and `Rc4`
+  constructors (`::new`, `::new_from_slice`) and the ECB types `ecb::Encryptor`, `ecb::Decryptor` and
+  `Ecb<..>`. `Aes256Gcm` and `cbc::Encryptor` stay quiet (#679 by @tannn86).
 - Code: `code.xss-raw-html` now has a Laravel Blade entry: `{!! ... !!}` in `.blade.php` views, except `e(...)`,
   `htmlspecialchars(...)`, `nl2br(e(...))`, a quoted literal, `@{!! ... !!}` and `{{-- --}}` comments (#652 by @tannn86).
 - Agent: `agent.sensitive-file-access` now also reports a home folder written out in full
