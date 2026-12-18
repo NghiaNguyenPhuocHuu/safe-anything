@@ -1060,6 +1060,21 @@ fn yaml_comment_start(line: &str) -> Option<usize> {
             (None, b'#') if i == 0 || matches!(b[i - 1], b' ' | b'\t') => return Some(i),
             (None, b'"' | b'\'') if scalar_start => quote = Some(b[i]),
             (None, b'&' | b'!' | b'?') if scalar_start => {
+                // Skip the whole anchor or tag, whose `-`, `:` or `,` start nothing: a verbatim
+                // `!<...>` ends at its `>`, the others at a space or a flow indicator.
+                let rest = &b[i..];
+                let len = match (rest[0], rest.get(1)) {
+                    (b'?', _) => 1,
+                    (_, Some(b'<')) => rest
+                        .iter()
+                        .position(|&c| c == b'>')
+                        .map_or(rest.len(), |p| p + 1),
+                    _ => rest
+                        .iter()
+                        .position(|&c| c.is_ascii_whitespace() || b",[]{}".contains(&c))
+                        .unwrap_or(rest.len()),
+                };
+                i += len - 1;
                 property = true;
                 scalar_start = false;
             }
@@ -1803,6 +1818,9 @@ mod tests {
             ("a: !!str 'b # c' # d", Some(17)),
             ("? 'a # b'", None),
             ("a: [&x,foo 'bar] # c", Some(17)),
+            ("a: &note-id 'b # c' # d", Some(20)),
+            ("a: !<tag:yaml.org,2002:str> 'b # c' # d", Some(36)),
+            ("a: !e-x 'b # c' # d", Some(16)),
             ("- \"a\": 'x'", None),
             ("", None),
         ] {
