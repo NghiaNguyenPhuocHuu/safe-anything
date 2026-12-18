@@ -184,6 +184,33 @@ static RULES: LazyLock<Vec<Compiled>> = LazyLock::new(|| {
     .collect()
 });
 
+/// A rule that only counts inside a named block, compiled from the family's `IN_BLOCK` table.
+struct BlockCompiled {
+    id: &'static str,
+    files: fn(&FileInfo) -> bool,
+    block: Regex,
+}
+
+static BLOCKS: LazyLock<Vec<BlockCompiled>> = LazyLock::new(|| {
+    mobile::IN_BLOCK
+        .iter()
+        .map(|b| BlockCompiled {
+            id: b.id,
+            files: b.files,
+            block: Regex::new(b.block).unwrap_or_else(|e| panic!("{} block: {e}", b.id)),
+        })
+        .collect()
+});
+
+/// The text from the `}` that closed the block before the match, up to the match itself, so the
+/// block patterns see the opener's name and the text between it and the match. A match inside a
+/// block reads that block; one that is not inside any block reads nothing, and its pattern cannot
+/// match.
+fn block_window(src: &str, at: usize) -> &str {
+    let start = src[..at].rfind('}').map_or(0, |i| i + 1);
+    &src[start..at]
+}
+
 pub fn all() -> impl Iterator<Item = &'static Rule> {
     RULES.iter().map(|c| c.rule)
 }
@@ -1193,11 +1220,13 @@ pub fn check(file: &FileInfo, src: &str, include_tests: bool) -> Vec<Finding> {
     let mut skip: HashMap<usize, Option<usize>> = HashMap::new();
     let mut redactions: HashMap<usize, LineRedactions> = HashMap::new();
     let mut html_comments: Option<Vec<(usize, usize)>> = None;
+    let mut expo_mask: Option<mobile::ExpoMask> = None;
     let mut java_file = code::JavaFile::default();
     for c in RULES.iter() {
         if !(c.rule.files)(file) {
             continue;
         }
+        let block = BLOCKS.iter().find(|b| b.id == c.rule.id);
         if test_file && !kept_in_tests(c.rule) {
             continue;
         }
@@ -1232,11 +1261,28 @@ pub fn check(file: &FileInfo, src: &str, include_tests: bool) -> Vec<Finding> {
                 pos = next_after_start;
             }
             let lead = m.as_str().len() - m.as_str().trim_start().len();
-            let at = if lead < m.len() {
+            let mut at = if lead < m.len() {
                 m.start() + lead
             } else {
                 m.start()
             };
+            // An Expo cleartext match may span comment-filled gaps over several lines; the
+            // finding belongs on the key's line.
+            if c.rule.id == "mobile.android-cleartext"
+                && mobile::expo_config(file)
+                && let Some(key_at) = mobile::expo_cleartext_key_at(m.start(), m.as_str())
+            {
+                at = key_at;
+            }
+            // A rule that only counts inside a named block: the same line means something else
+            // under another one, so a match whose block does not match is no finding at all.
+            if let Some(b) = block
+                && (b.files)(file)
+                && !b.block.is_match(block_window(src, at))
+            {
+                pos = next_after_start;
+                continue;
+            }
             let line = text.line_of(at);
             // A line that already has this rule's finding has nothing more to give, unless the
             // rule records secrets to mask: every match on the line must be seen for those.
@@ -1257,6 +1303,17 @@ pub fn check(file: &FileInfo, src: &str, include_tests: bool) -> Vec<Finding> {
                     pos = next_after_start;
                     continue;
                 }
+            }
+            // An Expo cleartext key inside a string or a comment sets nothing, however much
+            // the prose around it looks like an object entry.
+            if c.rule.id == "mobile.android-cleartext"
+                && mobile::expo_config(file)
+                && expo_mask
+                    .get_or_insert_with(|| mobile::ExpoMask::new(src))
+                    .masked(at)
+            {
+                pos = next_after_start;
+                continue;
             }
             if c.rule.family == Family::Mobile
                 && file.ext_in(&["xml", "plist"])
@@ -1328,6 +1385,52 @@ pub fn check(file: &FileInfo, src: &str, include_tests: bool) -> Vec<Finding> {
             if c.rule.id == "code.command-injection"
                 && !code::keep_jvm_command_injection(file, src, at, m.as_str())
             {
+                continue;
+            }
+            // A Java open redirect inside a string or comment runs nothing. The Spring form opens
+            // with its own `"redirect:"` literal, so for it the `+` after the literal is checked.
+            if c.rule.id == "code.open-redirect" {
+                let s = m.as_str();
+                let probe = if s.starts_with('"') {
+                    m.start() + s.find('+').unwrap_or(0)
+                } else {
+                    at
+                };
+                if code::java_match_masked(file, src, probe, &mut java_file) {
+                    pos = next_after_start;
+                    continue;
+                }
+            }
+            if c.rule.id == "code.open-redirect"
+                && file.ext_in(&["rb", "erb", "haml"])
+                && code::rails_redirect_own_host_only(src, m.as_str(), m.end())
+            {
+                continue;
+            }
+            if c.rule.id == "code.xss-raw-html"
+                && m.as_str().starts_with("<%==")
+                && code::inside_erb_comment(src, at)
+            {
+                continue;
+            }
+            if c.rule.id == "code.xss-raw-html"
+                && file.name.ends_with(".blade.php")
+                && code::inside_blade_comment(src, at)
+            {
+                continue;
+            }
+            // A world-readable mode or File.set*(true, false) call inside a string or comment runs nothing.
+            if c.rule.id == "mobile.world-readable"
+                && code::jvm_match_masked(file, src, at, &mut java_file)
+            {
+                pos = next_after_start;
+                continue;
+            }
+            // A Java jwt-none method name inside a string or comment parses nothing.
+            if c.rule.id == "code.jwt-none"
+                && code::java_match_masked(file, src, at, &mut java_file)
+            {
+                pos = next_after_start;
                 continue;
             }
             if matches!(
@@ -1536,6 +1639,51 @@ fn is_prose(file: &FileInfo, line: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A Gradle build type is the case `IN_BLOCK` exists for: the flag line is identical under
+    /// `debug` and `release`, so only the block it sits in tells them apart.
+    #[test]
+    fn gradle_debuggable_only_counts_inside_release() {
+        let hits = |name: &str, src: &str| -> Vec<usize> {
+            check(&FileInfo::new(name), src, false)
+                .into_iter()
+                .filter(|f| f.rule == "mobile.android-debuggable")
+                .map(|f| f.line)
+                .collect()
+        };
+        let gradle = "android {\n    buildTypes {\n        release {\n            debuggable true\n        }\n    }\n}\n";
+        assert_eq!(
+            hits("app/build.gradle", gradle),
+            vec![4],
+            "the flag line, not the block"
+        );
+
+        let debug = "android {\n    buildTypes {\n        debug {\n            debuggable true\n        }\n    }\n}\n";
+        assert!(hits("app/build.gradle", debug).is_empty());
+
+        // A debug block after a release block: the last `{` before the flag is the debug one.
+        let both = "android {\n    buildTypes {\n        release {\n            minifyEnabled true\n        }\n        debug {\n            debuggable true\n        }\n    }\n}\n";
+        assert!(hits("app/build.gradle", both).is_empty());
+
+        let kts = "android {\n    buildTypes {\n        getByName(\"release\") {\n            isDebuggable = true\n        }\n    }\n}\n";
+        assert_eq!(hits("app/build.gradle.kts", kts), vec![4]);
+
+        let kts_debug = "android {\n    buildTypes {\n        getByName(\"debug\") {\n            isDebuggable = true\n        }\n    }\n}\n";
+        assert!(hits("app/build.gradle.kts", kts_debug).is_empty());
+
+        // A build type whose name merely ends in `release` is not the release build type.
+        let prerelease = "android {\n    buildTypes {\n        create(\"prerelease\") {\n            debuggable true\n        }\n    }\n}\n";
+        assert!(hits("app/build.gradle", prerelease).is_empty());
+
+        // A manifest has no block, so the rule reports it as it always did.
+        assert_eq!(
+            hits(
+                "AndroidManifest.xml",
+                "<application android:debuggable=\"true\">\n"
+            ),
+            vec![1]
+        );
+    }
 
     struct TempTree(std::path::PathBuf);
 

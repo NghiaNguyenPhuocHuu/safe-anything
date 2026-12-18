@@ -36,6 +36,9 @@ fn scala(f: &FileInfo) -> bool {
 fn php(f: &FileInfo) -> bool {
     f.ext_in(&["php", "phtml", "php5"])
 }
+fn blade(f: &FileInfo) -> bool {
+    f.name.ends_with(".blade.php")
+}
 fn rb(f: &FileInfo) -> bool {
     f.ext_in(&["rb", "erb", "haml"])
 }
@@ -321,9 +324,9 @@ pub static RULES: &[Rule] = &[
         "code.xss-inner-html",
         Medium,
         js,
-        r"\.(?:inner|outer)HTML\s*\+?=[^=]",
+        r"\.(?:(?:inner|outer)HTML\s*\+?=[^=]|insertAdjacentHTML\s*\()",
         Some(
-            r#"^\.(?:inner|outer)HTML\s*\+?=\s*(?:(?:''|""|``|'(?:\\.|[^'\\$+])*'|"(?:\\.|[^"\\$+])*"|`(?:\\.|[^`\\$]|\$+(?:\\.|[^`${\\]))*\$*`)|(?:await\s+)?(?:[A-Za-z_$][\w$]*\.)*(?:[A-Za-z0-9_$]*_)?(?i:purify|sanitize|dompurify)[\w$]*(?:\.[A-Za-z_$][\w$]*)*(?:\s*\((?:[^()'"`]|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\((?:[^()'"`]|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`)*\))*\))?)\s*(?:;|$|//)"#,
+            r#"(?:^\.(?:inner|outer)HTML\s*\+?=\s*(?:(?:''|""|``|'(?:\\.|[^'\\$+])*'|"(?:\\.|[^"\\$+])*"|`(?:\\.|[^`\\$]|\$+(?:\\.|[^`${\\]))*\$*`)|(?:await\s+)?(?:[A-Za-z_$][\w$]*\.)*(?:[A-Za-z0-9_$]*_)?(?i:purify|sanitize|dompurify)[\w$]*(?:\.[A-Za-z_$][\w$]*)*(?:\s*\((?:[^()'"`]|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\((?:[^()'"`]|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`)*\))*\))?)\s*(?:;|$|//)|^\.insertAdjacentHTML\s*\(\s*(?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`)\s*,\s*(?:(?:''|""|``|'(?:\\.|[^'\\$+])*'|"(?:\\.|[^"\\$+])*"|`(?:\\.|[^`\\$]|\$+(?:\\.|[^`${\\]))*\$*`)|(?:await\s+)?(?:[A-Za-z_$][\w$]*\.)*(?:[A-Za-z0-9_$]*_)?(?i:purify|sanitize|dompurify)[\w$]*(?:\.[A-Za-z_$][\w$]*)*(?:\s*\((?:[^()'"`]|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\((?:[^()'"`]|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`)*\))*\))?)\s*\)\s*(?:;|$|//))"#,
         ),
         "HTML is written from a variable; if it holds user input, scripts run in the page (XSS).",
         "Use textContent for text, or sanitize the HTML with a library such as DOMPurify first."
@@ -386,21 +389,92 @@ pub static RULES: &[Rule] = &[
         "Request input is printed into the page without escaping (reflected XSS).",
         "Encode the value for HTML before writing it (OWASP Java Encoder Encode.forHtml, Spring HtmlUtils.htmlEscape), or render it through a template that escapes by default."
     ),
+    // PHP: request input joined into an `echo` or `print` with `.`, or interpolated into a
+    // double-quoted string it prints. A value passed through `htmlspecialchars` first stays quiet.
+    rule!(
+        "code.xss-reflected",
+        Medium,
+        php,
+        r#"\b(?:echo|print)\b[^;\n]*?\.\s*\$_(?:GET|POST|REQUEST|COOKIE)\b|\b(?:echo|print)\s*\(?\s*"[^"\n]*\{?\$_(?:GET|POST|REQUEST|COOKIE)\b"#,
+        None,
+        "Request input is printed into the page without escaping (reflected XSS).",
+        "Escape output with htmlspecialchars($value, ENT_QUOTES, 'UTF-8')."
+    ),
+    // Go: request input written straight to the response writer with `fmt.Fprint*`,
+    // `io.WriteString` or `w.Write([]byte(...))`. `html/template` escapes, so it is the safe form,
+    // and a value passed through `html.EscapeString` stays quiet.
+    rule!(
+        "code.xss-reflected",
+        Medium,
+        go,
+        r"\b(?:fmt\.Fprint(?:f|ln)?|io\.WriteString)\(\s*(?:w|rw|res|resp|writer)\s*,[^;\n]*?\b\w+\.(?:FormValue|PostFormValue|URL\.Query\(\)\.Get)\(|\b(?:w|rw|res|resp|writer)\.Write\(\s*\[\]byte\(\s*\w+\.(?:FormValue|PostFormValue|URL\.Query\(\)\.Get)\(",
+        Some(r"\b(?:html\.EscapeString|template\.HTMLEscapeString)\("),
+        "Request input is printed into the page without escaping (reflected XSS).",
+        "Render HTML with html/template, which escapes values, or escape with html.EscapeString."
+    ),
+    // Python: a Django `HttpResponse`, or a Flask `make_response` / `Response`, whose body joins
+    // request input to a literal with `+`, `%` or `.format(`, or puts it in an f-string. A Flask
+    // view can also return the string directly, so a bare `return` of the same forms counts too.
+    rule!(
+        "code.xss-reflected",
+        Medium,
+        py,
+        r#"\b(?:HttpResponse|make_response|Response)\(\s*(?:['"][^'"\n]*['"]\s*(?:\+|%|\.format\()\s*|f['"][^'"\n]*\{\s*)request\.(?:GET|POST|args|form|values)\b|\breturn\s+(?:f['"][^'"\n]*\{\s*|['"][^'"\n]*['"]\s*(?:\+|%|\.format\()\s*)request\.(?:args|form|values)\b"#,
+        None,
+        "Request input is printed into the page without escaping (reflected XSS).",
+        "Render the page with a template, which escapes values, or escape with django.utils.html.escape / markupsafe.escape."
+    ),
     rule!(
         "code.xss-raw-html",
         Medium,
         rb,
-        r"\braw\s*\(?\s*@|\.html_safe\b",
+        r"\braw\s*\(?\s*@|\.html_safe\b|<%==\s*\(?\s*@",
         None,
         "A value is marked as safe HTML, so Rails will not escape it (XSS if it holds user input).",
         "Let Rails escape it, or sanitize it with the sanitize helper."
+    ),
+    // Razor (`.cshtml`, `.razor`): `Html.Raw` writes its argument without HTML encoding.
+    // A string literal (`Html.Raw("&nbsp;")`, also `@"..."`) is fixed markup and stays quiet.
+    rule!(
+        "code.xss-raw-html",
+        Medium,
+        cs,
+        r#"\bHtml\.Raw\s*\(\s*(?:[^"'\s)@]|@[^"])"#,
+        None,
+        "A value is written with Html.Raw, so Razor will not encode it (XSS if it holds user input).",
+        "Let Razor encode it (`@Model.Value`), or sanitize the HTML with an allow-list sanitizer first."
+    ),
+    // Laravel Blade (`.blade.php`): `{{ }}` escapes, `{!! !!}` prints raw. Wrapping the value in
+    // `e()`, `htmlspecialchars()` or `nl2br(e())`, or printing a quoted literal, stays quiet; so does
+    // `@{!! ... !!}`, which Blade shows as text.
+    rule!(
+        "code.xss-raw-html",
+        Medium,
+        blade,
+        r"(?m)(?:^|[^@])\{!![^\n]*?(?:!!\}|$)",
+        Some(r#"^.?\{!!\s*(?:(?:e|htmlspecialchars)\(|nl2br\(\s*e\(|(?:'[^']*'|"[^"]*")\s*!!\})"#),
+        "A value is printed with {!! !!}, so Blade will not escape it (XSS if it holds user input).",
+        "Print it with {{ }} so Blade escapes it, or sanitize the HTML with an allow-list sanitizer first."
     ),
     rule!(
         "code.eval",
         High,
         code,
-        r"(?m)(?:^|[^\w.$\n])eval\s*\(|\b(?:window|globalThis)\.eval\s*\(|\bnew\s+Function\s*\(",
+        r"(?m)(?:^|[^\w.$\n])eval\s*\(|\b(?:window|globalThis|global)\.eval\s*\(|\bnew\s+Function\s*\(",
         Some(r#"^new\s+Function\s*\(\s*(?:(?:'[^']*'|"[^"]*")\s*,?\s*)+\)"#),
+        "Code is evaluated from a string at run time; if any part comes from input, an attacker can run code.",
+        "Remove eval. Parse data with JSON.parse / json.loads, or map allowed inputs to functions."
+    ),
+    // Ruby: `eval` without parentheses (`eval params[:expr]`) and the string forms of
+    // `instance_eval` / `class_eval` / `module_eval` run a string as code the way `eval(...)`
+    // does. The block forms (`instance_eval { ... }`, `class_eval do ... end`) run no string
+    // and stay quiet, as does `eval(...)` here (the rule above already reports it).
+    rule!(
+        "code.eval",
+        High,
+        rb,
+        r"(?:(?m:^)|[^\w.$\n])eval[ \t]+[^\s({#]|\b(?:instance|class|module)_eval\s*\(\s*[^)\s]",
+        None,
         "Code is evaluated from a string at run time; if any part comes from input, an attacker can run code.",
         "Remove eval. Parse data with JSON.parse / json.loads, or map allowed inputs to functions."
     ),
@@ -414,6 +488,18 @@ pub static RULES: &[Rule] = &[
         None,
         "Code is evaluated from a string at run time; if any part comes from input, an attacker can run code.",
         "Do not run input with the vm module. Parse data with JSON.parse, or map allowed inputs to functions."
+    ),
+    // A string first argument to `setTimeout` / `setInterval` is compiled and run like `eval`.
+    // Only a string that is built (`"show(" + id + ")"`, a template with `${...}`) counts; a
+    // function, or a fixed string, stays quiet.
+    rule!(
+        "code.eval",
+        High,
+        js,
+        r#"(?:^|[^\w.$]|\b(?:window|globalThis|global|self)\.)(?:setTimeout|setInterval)\s*\(\s*(?:["'][^"'\n]*["']\s*\+|`[^`\n]*\$\{)"#,
+        None,
+        "Code is evaluated from a string at run time; if any part comes from input, an attacker can run code.",
+        "Pass a function instead of a string: setTimeout(() => show(id), 100)."
     ),
     // Python's `exec` runs a whole block of code from a string, the way `eval` runs one
     // expression. Only Python: in JavaScript and Ruby a bare `exec(` is a process call, which
@@ -473,7 +559,7 @@ pub static RULES: &[Rule] = &[
         "code.command-injection",
         High,
         py,
-        r#"\bshell\s*=\s*True|\b(?:os\.(?:system|popen)|subprocess\.(?:getoutput|getstatusoutput))\s*\(\s*(?:f["']|[A-Za-z_]|["'][^"']*["']\s*[+%]|(?:"""(?:[^"]|"[^"]|""[^"])*"""|'''(?:[^']|'[^']|''[^'])*''')\s*[+%])"#,
+        r#"\bshell\s*=\s*True|\b(?:os\.(?:system|popen)|subprocess\.(?:getoutput|getstatusoutput)|asyncio\.create_subprocess_shell)\s*\(\s*(?:f["']|[A-Za-z_]|["'][^"']*["']\s*(?:[+%]|\.format\(\s*[^)\s])|(?:"""(?:[^"]|"[^"]|""[^"])*"""|'''(?:[^']|'[^']|''[^'])*''')\s*[+%])"#,
         Some(r#"^\w+\.\w+\s*\(\s*(?i:rb|br|r|b|u)(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*\)"#),
         CMD_MSG,
         CMD_FIX
@@ -482,7 +568,7 @@ pub static RULES: &[Rule] = &[
         "code.command-injection",
         High,
         go,
-        r#"exec\.Command(?:Context)?\((?:\s*\w+\s*,)?\s*"(?:sh|bash|/bin/sh|/bin/bash|cmd|cmd\.exe)"\s*,\s*"(?:-c|/c|/C)""#,
+        r#"exec\.(?:Command\(\s*|CommandContext\(\s*(?:[^,();"'\n]|\((?:[^();\n]|\([^();\n]*\))*\))+\s*,\s*)"(?:sh|bash|zsh|dash|/bin/sh|/bin/bash|/bin/zsh|/bin/dash|cmd|cmd\.exe|powershell(?:\.exe)?|pwsh(?:\.exe)?)"\s*,\s*"(?:-c|/c|/C|-Command|-command)""#,
         None,
         CMD_MSG,
         CMD_FIX
@@ -491,7 +577,7 @@ pub static RULES: &[Rule] = &[
         "code.command-injection",
         High,
         rust,
-        r#"\bCommand::new\(\s*"(?:sh|bash|/bin/sh|/bin/bash|cmd|cmd\.exe)"\s*\)[^\n;]*?\.args?\(\s*(?:&?\[\s*|vec!\[\s*)?"(?:-c|/c|/C)""#,
+        r#"\bCommand::new\(\s*"(?:sh|bash|zsh|dash|/bin/sh|/bin/bash|/bin/zsh|/bin/dash|cmd|cmd\.exe|powershell(?:\.exe)?|pwsh(?:\.exe)?)"\s*\)[^;]*?\.args?\(\s*(?:&?\[\s*|vec!\[\s*)?"(?:-c|/c|/C|-Command|-command)""#,
         None,
         CMD_MSG,
         CMD_FIX
@@ -536,11 +622,36 @@ pub static RULES: &[Rule] = &[
         CMD_MSG,
         CMD_FIX
     ),
+    // PHP's backtick operator is `shell_exec` under another name: `` $out = `ls $dir`; `` runs
+    // the string as a shell command. Only a backtick where an expression starts (after `=`, `(`,
+    // `,`, `return`, `echo` or `print`) or one that starts its own line counts, so backticks quoting
+    // names in a SQL string stay quiet.
+    rule!(
+        "code.command-injection",
+        High,
+        php,
+        r"(?:(?:[=(,.]|\b(?:return|echo|print))[ \t]*|(?m:^)[ \t]*)`[^`\n]*\$[A-Za-z_{]",
+        None,
+        CMD_MSG,
+        CMD_FIX
+    ),
     rule!(
         "code.command-injection",
         High,
         rb,
-        r#"\b(?:system|exec|spawn)\s*\(?\s*"[^"]*#\{|`[^`]*#\{|%x\([^)]*#\{"#,
+        r#"\b(?:system|exec|spawn|IO\.popen|Open3\.(?:capture2e|capture2|capture3|popen2|popen3|pipeline))\s*\(?\s*"[^"]*#\{|`[^`]*#\{|%x\([^)]*#\{"#,
+        None,
+        CMD_MSG,
+        CMD_FIX
+    ),
+    // C#: `Process.Start` and `ProcessStartInfo` with a shell (`cmd.exe /c`, `sh -c`,
+    // PowerShell) and arguments built by `+` or an interpolated string run whatever the value
+    // holds as a command line.
+    rule!(
+        "code.command-injection",
+        High,
+        cs,
+        r#"(?:\bProcess\.Start|\bnew\s+(?:System\.Diagnostics\.)?ProcessStartInfo)\s*\(\s*@?"(?i:cmd|cmd\.exe|sh|bash|/bin/sh|/bin/bash|powershell|powershell\.exe|pwsh)"\s*,\s*(?:\$@?"(?:[^"\\\n]|\\.)*?\{|@?"(?:[^"\\\n]|\\.)*"\s*\+)"#,
         None,
         CMD_MSG,
         CMD_FIX
@@ -645,7 +756,7 @@ pub static RULES: &[Rule] = &[
         High,
         rust,
         concat!(
-            r#"\b(?:query|query_as|query_scalar|execute|prepare)\s*(?:::<[^>]*>\s*)?\(\s*&?\s*format!\(\s*r?#*"\s*"#,
+            r#"\b(?:query|query_as|query_scalar|execute|prepare|sql_query|query_row|query_one|query_opt|prepare_cached|execute_batch|simple_query|batch_execute)\s*(?:::<[^>]*>\s*)?\(\s*&?\s*format!\(\s*r?#*"\s*"#,
             kw!(dq!(multiline), esc_ws!())
         ),
         None,
@@ -799,11 +910,15 @@ pub static RULES: &[Rule] = &[
         SQLI_MSG,
         SQLI_FIX
     ),
+    // The request value may come first, or inside a `path.join(...)` or `path.resolve(...)`
+    // that is the first argument: both follow `../`, so the path still leaves the folder. The
+    // `[^()]*` keeps to that one call, so a value passed through `path.basename(...)` first, or
+    // a request value in a later argument after the join is closed, does not match.
     rule!(
         "code.path-traversal",
         High,
         js,
-        r"\b(?:sendFile|readFile|readFileSync|createReadStream|download|unlink|unlinkSync)\s*\(\s*req\.(?:query|params|body)",
+        r#"\b(?:sendFile|readFile|readFileSync|createReadStream|download|unlink|unlinkSync|writeFile|writeFileSync|appendFile|appendFileSync|createWriteStream|rm|rmSync)\s*\(\s*(?:path\.(?:join|resolve)\s*\([^()]*?|`[^`]*\$\{\s*|(?:["'][^"'\n]*["']|__dirname)(?:\s*\+\s*["'][^"'\n]*["'])*\s*\+\s*)?req\.(?:query|params|body)"#,
         Some(r"\broot\s*:"),
         "A file path comes straight from the request, so ../ can reach any file on the server (path traversal).",
         "Resolve the path against a fixed base directory and reject results outside it, or map ids to known files."
@@ -812,7 +927,7 @@ pub static RULES: &[Rule] = &[
         "code.path-traversal",
         High,
         py,
-        r"\b(?:open|send_file|send_from_directory)\s*\(\s*request\.(?:args|form|values|GET|POST|files|json)",
+        r#"\b(?:open|send_file|send_from_directory)\s*\(\s*(?:os\.path\.join\s*\([^()]*?|[rRbBuU]?["'][^"'\n]*["']\s*(?:\+\s*|%\s*(?:\(\s*(?:(?:[^()\n]|\([^()\n]*\))*?,\s*)?)?|\.\s*format\s*\(\s*(?:(?:[^()\n]|\([^()\n]*\))*?,\s*)?(?:\w+\s*=\s*)?)|[rR]?[fF][rR]?["'][^"'\n]*\{)?request\.(?:args|form|values|GET|POST|files|json)"#,
         None,
         "A file path comes straight from the request, so ../ can reach any file on the server (path traversal).",
         "Resolve the path against a fixed base directory and reject results outside it, or map ids to known files."
@@ -825,6 +940,40 @@ pub static RULES: &[Rule] = &[
         None,
         "A file path comes straight from the request, so ../ can reach any file on the server (path traversal).",
         "Resolve the path against a fixed base directory and reject results outside it, or map ids to known files."
+    ),
+    // PHP: file functions given request input, alone or after a fixed directory joined with `.`.
+    // `file_get_contents` counts only after such a prefix: a bare request value there is a URL fetch,
+    // which `code.ssrf` reports.
+    rule!(
+        "code.path-traversal",
+        High,
+        php,
+        r#"\b(?:readfile|fopen|file|unlink|file_put_contents|fpassthru|show_source|highlight_file)\s*\(\s*(?:['"][^'"\n]*['"]\s*\.\s*)?\$_(?:GET|POST|REQUEST|COOKIE)\b|\bfile_get_contents\s*\(\s*['"][^'"\n]*['"]\s*\.\s*\$_(?:GET|POST|REQUEST|COOKIE)\b"#,
+        None,
+        "A file path comes straight from the request, so ../ can reach any file on the server (path traversal).",
+        "Pass the name through basename() and check the resolved path (realpath) stays inside the base directory."
+    ),
+    // Go: `os` file functions and `http.ServeFile` given request input, alone, joined with
+    // `filepath.Join` / `path.Join`, or after a fixed prefix with `+`.
+    rule!(
+        "code.path-traversal",
+        High,
+        go,
+        r#"\b(?:os\.(?:Open|OpenFile|ReadFile|Remove|RemoveAll|Create|WriteFile)\(|ioutil\.ReadFile\(|http\.ServeFile\(\s*\w+\s*,\s*\w+\s*,)\s*(?:(?:filepath|path)\.Join\([^()\n]*|"[^"\n]*"\s*\+\s*)?\w+\.(?:FormValue|PostFormValue|URL\.Query\(\)\.Get|PathValue)\("#,
+        None,
+        "A file path comes straight from the request, so ../ can reach any file on the server (path traversal).",
+        "Resolve the path against a fixed base directory and reject results outside it, or map ids to known files."
+    ),
+    // Ruby: `send_file`, `File.read` / `open` / `delete` / `readlines` and `IO.read` given
+    // `params[...]`, alone or interpolated into a path string.
+    rule!(
+        "code.path-traversal",
+        High,
+        rb,
+        r#"\b(?:send_file|File\.(?:read|open|delete|readlines|binread)|IO\.read)\s*\(?\s*(?:"[^"\n]*#\{\s*)?params\s*(?:\[|\.fetch\s*\()"#,
+        None,
+        "A file path comes straight from the request, so ../ can reach any file on the server (path traversal).",
+        "Pass the name through File.basename and check the expanded path stays inside the base directory."
     ),
     rule!(
         "code.ssrf",
@@ -839,7 +988,7 @@ pub static RULES: &[Rule] = &[
         "code.ssrf",
         High,
         py,
-        r"\b(?:requests\.(?:get|post|put|head|request)|urlopen|httpx\.(?:get|post))\s*\(\s*request\.(?:args|form|values|GET|POST|json)",
+        r"\b(?:requests\.(?:get|post|put|patch|delete|head|options|request)|urlopen|httpx\.(?:get|post|put|patch|delete|head|options))\s*\(\s*request\.(?:args|form|values|GET|POST|json)",
         None,
         "The server fetches a URL taken from the request, so users can reach internal services (SSRF).",
         "Allow only known hosts, block private and link-local addresses, and never pass the raw URL through."
@@ -857,7 +1006,7 @@ pub static RULES: &[Rule] = &[
         "code.ssrf",
         High,
         php,
-        r"\b(?:file_get_contents|curl_init|fopen)\s*\(\s*\$_(?:GET|POST|REQUEST)\b",
+        r"\b(?:file_get_contents|curl_init|fopen)\s*\(\s*\$_(?:GET|POST|REQUEST)\b|\bCURLOPT_URL\s*(?:,|=>)\s*\$_(?:GET|POST|REQUEST)\b",
         None,
         "The server fetches a URL taken from the request, so users can reach internal services (SSRF).",
         "Allow only known hosts, block private and link-local addresses, and never pass the raw URL through."
@@ -866,7 +1015,7 @@ pub static RULES: &[Rule] = &[
         "code.open-redirect",
         Medium,
         js,
-        r"\b(?:res|response|reply)\.redirect\s*\(\s*(?:\d{3}\s*,\s*)?req\.(?:query|params|body)",
+        r"\b(?:res|response|reply)\.redirect\s*\(\s*(?:\d{3}\s*,\s*)?(?:req|request)\.(?:query|params|body)|\bctx\.redirect\s*\(\s*ctx\.(?:query|request\.(?:query|body))\b",
         None,
         "The redirect target is taken from the request, so a crafted link can send users to any site from your domain (open redirect).",
         "Redirect only to a fixed path or a URL on an allow list; never pass request input straight to redirect."
@@ -880,14 +1029,75 @@ pub static RULES: &[Rule] = &[
         "The redirect target is taken from the request, so a crafted link can send users to any site from your domain (open redirect).",
         "Redirect only to a fixed path or a URL on an allow list; never pass request input straight to redirect."
     ),
+    // PHP sends a redirect with a Location header. The request value has to follow
+    // `Location:` directly (joined with `.` or interpolated), so a fixed host or path in front
+    // of it stays quiet.
+    rule!(
+        "code.open-redirect",
+        Medium,
+        php,
+        r#"\bheader\s*\(\s*(?:(?:'\s*(?i:location)\s*:\s*'|"\s*(?i:location)\s*:\s*")\s*\.\s*|"\s*(?i:location)\s*:\s*\{?)\$_(?:GET|POST|REQUEST|COOKIE)\b"#,
+        None,
+        "The redirect target is taken from the request, so a crafted link can send users to any site from your domain (open redirect).",
+        "Redirect only to a fixed path or a URL on an allow list; never pass request input straight to redirect."
+    ),
+    // Go: `http.Redirect(w, r, url, code)` with the url read from the request (the writer and
+    // request may be fields, like `h.w` and `h.req`), and the
+    // `c.Redirect(code, url)` form of Gin and Echo with `c.Query(...)` and the like.
+    rule!(
+        "code.open-redirect",
+        Medium,
+        go,
+        r"\bhttp\.Redirect\(\s*[\w.]+\s*,\s*[\w.]+\s*,\s*[\w.]+\.(?:FormValue\(|PostFormValue\(|URL\.Query\(\)\.Get\()|\b\w+\.Redirect\(\s*[\w.]+\s*,\s*\w+\.(?:Query|DefaultQuery|PostForm|DefaultPostForm|QueryParam|FormValue)\(",
+        None,
+        "The redirect target is taken from the request, so a crafted link can send users to any site from your domain (open redirect).",
+        "Redirect only to a fixed path or a URL on an allow list; never pass request input straight to redirect."
+    ),
+    // Java and Kotlin servlets: `response.sendRedirect(request.getParameter(...))`, and a Spring
+    // view name built as `"redirect:" + request.getParameter(...)`. The request may be reached
+    // through fields or getters (`this.request`, `ctx.getRequest()`). In Java a match inside a
+    // string or comment is dropped in `rules.rs`.
+    rule!(
+        "code.open-redirect",
+        Medium,
+        jvm,
+        r#"\.\s*sendRedirect\s*\(\s*\w+(?:\(\s*\))?(?:\s*\.\s*\w+(?:\(\s*\))?)*\s*\.\s*getParameter\s*\(|"redirect:"\s*\+\s*\w+(?:\(\s*\))?(?:\s*\.\s*\w+(?:\(\s*\))?)*\s*\.\s*getParameter\s*\("#,
+        None,
+        "The redirect target is taken from the request, so a crafted link can send users to any site from your domain (open redirect).",
+        "Redirect only to a fixed path or a URL on an allow list; never pass request input straight to redirect."
+    ),
+    // Rails: `redirect_to params[...]`. With `allow_other_host: false` Rails refuses another host
+    // itself, so that form stays quiet: `rails_redirect_own_host_only` reads the whole call for
+    // it, across lines, outside strings and comments.
+    rule!(
+        "code.open-redirect",
+        Medium,
+        rb,
+        r"\bredirect_to\s*\(?\s*params\s*(?:\[|\.fetch\s*\(|\.require\s*\()",
+        None,
+        "The redirect target is taken from the request, so a crafted link can send users to any site from your domain (open redirect).",
+        "Redirect only to a fixed path or a URL on an allow list; never pass request input straight to redirect."
+    ),
     rule!(
         "code.tls-verify-off",
         Medium,
         code,
-        r#"rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['"]?0|\bverify\s*=\s*False\b|InsecureSkipVerify\s*:\s*true|CURLOPT_SSL_VERIFY(?:PEER|HOST)\s*,\s*(?:false|0)\b|['"](?:verify_peer|verify_peer_name)['"]\s*=>\s*false\b|\bClient\s*\(\s*\[[^\]]*['"]verify['"]\s*=>\s*false\b|ServerCertificateValidationCallback\s*=[^;]*=>\s*true|(?:[^=!<>]=|=>|[\w"']:)\s*(?:::)?(?:OpenSSL::SSL::VERIFY_NONE|ssl\.CERT_NONE)\b|ssl\._create_unverified_context\s*\(|\bcheck_hostname\s*=\s*False\b"#,
+        r#"rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['"]?0|\bverify\s*=\s*False\b|InsecureSkipVerify\s*[:=]\s*true\b|CURLOPT_SSL_VERIFY(?:PEER|HOST)\s*,\s*(?:false|0)\b|['"](?:verify_peer|verify_peer_name)['"]\s*=>\s*false\b|\bClient\s*\(\s*\[[^\]]*['"]verify['"]\s*=>\s*false\b|ServerCertificate(?:Custom)?ValidationCallback\s*=[^;]*=>\s*true|\bDangerousAcceptAnyServerCertificateValidator\b|(?:[^=!<>]=|=>|[\w"']:)\s*(?:::)?(?:OpenSSL::SSL::VERIFY_NONE|ssl\.CERT_NONE)\b|ssl\._create_unverified_context\s*\(|\bcheck_hostname\s*=\s*False\b|\bNoopHostnameVerifier\s*(?:\.\s*INSTANCE\b|\()|\bALLOW_ALL_HOSTNAME_VERIFIER\b"#,
         None,
         "TLS certificate checks are turned off, so anyone on the network can read or change the traffic.",
         "Keep verification on; for a private CA, pass its certificate (ca / verify=path) instead of disabling checks."
+    ),
+    // aiohttp turns certificate checks off with `ssl=False` on a request or a `TCPConnector`
+    // (and the older `verify_ssl=False`), urllib3 with `cert_reqs="CERT_NONE"`. A bare
+    // `ssl=False` elsewhere (a database driver's switch for TLS itself) stays quiet.
+    rule!(
+        "code.tls-verify-off",
+        Medium,
+        py,
+        r#"\bverify_ssl\s*=\s*False\b|\b(?:TCPConnector|\.(?:get|post|put|patch|delete|head|options|request|ws_connect))\s*\([^)\n]*\bssl\s*=\s*False\b|\bcert_reqs\s*=\s*['"](?:CERT_NONE|none)['"]"#,
+        None,
+        "TLS certificate checks are turned off, so anyone on the network can read or change the traffic.",
+        "Keep verification on; for a private CA, pass an ssl.SSLContext loaded with its certificate instead of disabling checks."
     ),
     rule!(
         "code.tls-verify-off",
@@ -902,8 +1112,30 @@ pub static RULES: &[Rule] = &[
         "code.weak-hash",
         Low,
         code,
-        r#"createHash\(\s*['"](?:md5|sha1)['"]|hashlib\.(?:md5|sha1)\(|hashlib\.new\s*\(\s*['"](?i:md5|sha1)['"]|\b(?:md5|sha1)\.New\(\)|MessageDigest\.getInstance\(\s*"(?:MD5|SHA-?1)"|\b(?:md5|sha1)\s*\(\s*\$\w*(?:pass|pwd)|\b(?:md5|sha1)\.Sum\s*\(|\b(?:MD5|SHA1)(?:CryptoServiceProvider|Managed)?\.Create\s*\(|new\s+(?:[\w.]+\.)?(?:MD5|SHA1)(?:CryptoServiceProvider|Managed)\s*\(|\bDigest::(?:MD5|SHA1)\b"#,
+        r#"createHash\(\s*['"](?i:md5|sha-?1)['"]|\bcrypto\.hash\(\s*['"](?i:md5|sha-?1)['"]|\bsubtle\.digest\(\s*['"](?i:sha-?1)['"]|hashlib\.(?:md5|sha1)\(|hashlib\.new\s*\(\s*['"](?i:md5|sha1)['"]|\b(?:md5|sha1)\.New\(\)|MessageDigest\.getInstance\(\s*"(?i:md5|sha-?1)"|\bDigestUtils\.(?:md5|sha1)(?:Hex)?\s*\(|\bHashing\.(?:md5|sha1)\s*\(\s*\)|\b(?:md5|sha1)\s*\(\s*\$\w*(?:pass|pwd)|\b(?:md5|sha1)\.Sum\s*\(|\b(?:MD5|SHA1)(?:CryptoServiceProvider|Managed)?\.Create\s*\(|new\s+(?:[\w.]+\.)?(?:MD5|SHA1)(?:CryptoServiceProvider|Managed)\s*\(|\b(?:MD5|SHA1)\.HashData(?:Async)?\s*\(|\bIncrementalHash\.CreateHash\s*\(\s*HashAlgorithmName\.(?:MD5|SHA1)\b|\bHashAlgorithm\.Create\s*\(\s*"(?i:md5|sha-?1)"|\bDigest::(?:MD5|SHA1)\b"#,
         Some(r"usedforsecurity\s*=\s*False\b"),
+        "MD5 and SHA-1 are broken for security use (collisions; too fast for passwords).",
+        "Use SHA-256 or better for integrity, and bcrypt, scrypt or Argon2 for passwords. Ignore if this is a non-security checksum."
+    ),
+    // Rust: the `md5` crate's one-shot `md5::compute` and the RustCrypto `Md5` / `Sha1`
+    // types. `Sha256::digest` and the `use` lines stay quiet.
+    rule!(
+        "code.weak-hash",
+        Low,
+        rust,
+        r"\bmd5\s*::\s*compute\s*\(|\b(?:Md5|Sha1)\s*::\s*(?:new|digest)\s*\(",
+        None,
+        "MD5 and SHA-1 are broken for security use (collisions; too fast for passwords).",
+        "Use SHA-256 or better for integrity, and bcrypt, scrypt or Argon2 for passwords. Ignore if this is a non-security checksum."
+    ),
+    // pycryptodome (`from Crypto.Hash import MD5, SHA1`) and crypto-js (`CryptoJS.MD5(...)`).
+    // `SHA256.new` and `CryptoJS.SHA256` stay quiet.
+    rule!(
+        "code.weak-hash",
+        Low,
+        js_py,
+        r"\b(?:MD5|SHA1)\s*\.\s*new\s*\(|\bCryptoJS\s*\.\s*(?:MD5|SHA1)\s*\(",
+        None,
         "MD5 and SHA-1 are broken for security use (collisions; too fast for passwords).",
         "Use SHA-256 or better for integrity, and bcrypt, scrypt or Argon2 for passwords. Ignore if this is a non-security checksum."
     ),
@@ -911,10 +1143,76 @@ pub static RULES: &[Rule] = &[
         "code.weak-cipher",
         Medium,
         code,
-        r#"Cipher\.getInstance\(\s*"(?:DES|RC4|DESede|[^"]*/ECB/)|\bDES\.new\(|\bARC4\.new\(|\bMODE_ECB\b|createCipheriv\(\s*['"](?:des|rc4|aes-\d+-ecb)"#,
+        r#"Cipher\.getInstance\(\s*"(?:DES|RC4|DESede|AES"|[^"]*/ECB/)|\b(?:DES|DES3|ARC2|ARC4|Blowfish)\.new\(|\balgorithms\.(?:TripleDES|ARC4|Blowfish)\s*\(|\bMODE_ECB\b|\bmodes\.ECB\s*\(|createCipheriv\(\s*['"](?:des|rc4|aes-\d+-ecb)|\bCryptoJS\.(?:DES|TripleDES|RC4)\.|\bCryptoJS\.mode\.ECB\b"#,
         None,
         "A weak cipher or ECB mode is used; ECB leaks patterns and DES/RC4 are broken.",
         "Use AES-GCM or ChaCha20-Poly1305 with a random nonce."
+    ),
+    // Go: the standard library's DES, triple DES and RC4 (`crypto/des`, `crypto/rc4`).
+    rule!(
+        "code.weak-cipher",
+        Medium,
+        go,
+        r"\b(?:des\s*\.\s*(?:NewCipher|NewTripleDESCipher)|rc4\s*\.\s*NewCipher)\s*\(",
+        None,
+        "A weak cipher or ECB mode is used; ECB leaks patterns and DES/RC4 are broken.",
+        "Use AES-GCM (crypto/cipher.NewGCM) or golang.org/x/crypto/chacha20poly1305."
+    ),
+    // Rust: RustCrypto's `des` and `rc4` constructors (`Des::new_from_slice`, `TdesEde3::new`,
+    // `TdesEee2::new`, `Rc4::<U16>::new`) and the ECB mode types (`ecb::Encryptor`, `ecb::Decryptor`,
+    // and `Ecb<..>` from `block-modes`). `Aes256Gcm::new` and `cbc::Encryptor` stay quiet.
+    rule!(
+        "code.weak-cipher",
+        Medium,
+        rust,
+        r"\b(?:Des|Tdes(?:Ede|Eee)[23]|Rc4)\s*(?:::\s*<[^>\n]*>\s*)?::\s*(?:new|new_from_slice)\b|\becb\s*::\s*(?:Encryptor|Decryptor|Ecb)\b|\bEcb\s*<",
+        None,
+        "A weak cipher or ECB mode is used; ECB leaks patterns and DES/RC4 are broken.",
+        "Use AES-GCM (aes-gcm crate) or ChaCha20-Poly1305 with a random nonce."
+    ),
+    // C#: DES, triple DES and RC2 from System.Security.Cryptography (the `Create()` factories and
+    // the older `CryptoServiceProvider` classes), and ECB mode set on any symmetric algorithm.
+    rule!(
+        "code.weak-cipher",
+        Medium,
+        cs,
+        r"\b(?:DES|TripleDES|RC2)\s*\.\s*Create\s*\(|\bnew\s+(?:[\w.]+\.)?(?:DES|TripleDES|RC2)CryptoServiceProvider\s*\(|\bCipherMode\s*\.\s*ECB\b",
+        None,
+        "A weak cipher or ECB mode is used; ECB leaks patterns and DES/RC4 are broken.",
+        "Use AesGcm (or Aes with CBC and an HMAC) with a random nonce or IV."
+    ),
+    // Ruby: `OpenSSL::Cipher::AES.new(128, :ECB)` / `AES128.new(:ECB)` (ECB mode) and the RC2, RC4 and
+    // Blowfish per-cipher classes, which build the same names as `OpenSSL::Cipher.new` below.
+    rule!(
+        "code.weak-cipher",
+        Medium,
+        rb,
+        r#"\bOpenSSL::Cipher::(?:AES(?:128|192|256)?\.new\s*\([^)\n]*[:'"](?i:ecb)\b|(?:RC[24]|BF)\w*\.new\b)"#,
+        None,
+        "A weak cipher or ECB mode is used; ECB leaks patterns and DES/RC4 are broken.",
+        "Use AES-GCM or ChaCha20-Poly1305 with a random nonce."
+    ),
+    // Ruby: `OpenSSL::Cipher.new("des-ede3-cbc")` or an ECB mode, like the PHP entry below.
+    rule!(
+        "code.weak-cipher",
+        Medium,
+        rb,
+        r#"\bOpenSSL::Cipher(?:::Cipher)?\.new\s*\(\s*['"](?i:(?:des|rc2|rc4|bf)[^'"]*|[^'"]*-ecb)['"]"#,
+        None,
+        "A weak cipher or ECB mode is used; ECB leaks patterns and DES/RC4 are broken.",
+        "Use AES-GCM or ChaCha20-Poly1305 with a random nonce."
+    ),
+    // PHP: `openssl_encrypt` / `openssl_decrypt` (any case) with a DES, RC2 or RC4 method or any ECB
+    // method, when the method is a literal: the second argument (the first one read as a unit, through
+    // strings and one level of parentheses) or a named `cipher_algo:` argument.
+    rule!(
+        "code.weak-cipher",
+        Medium,
+        php,
+        r#"(?i:\bopenssl_(?:en|de)crypt)\s*\((?:(?:'[^'\n]*'|"[^"\n]*"|[^,;()'"\n]|\([^()\n]*\))*,\s*(?:cipher_algo\s*:\s*)?|\s*cipher_algo\s*:\s*)['"](?i:des[^'"]*|rc[24][^'"]*|[^'"]*-ecb)['"]"#,
+        None,
+        "A weak cipher or ECB mode is used; ECB leaks patterns and DES/RC4 are broken.",
+        "Use aes-256-gcm with a random IV and keep the tag openssl_encrypt returns."
     ),
     rule!(
         "code.insecure-cookie",
@@ -938,20 +1236,88 @@ pub static RULES: &[Rule] = &[
         "code.insecure-cookie",
         Low,
         java,
-        r"\.\s*(?:setSecure|setHttpOnly)\s*\(\s*false\s*\)",
+        r"\.\s*(?:setSecure|setHttpOnly|secure|httpOnly)\s*\(\s*false\s*\)",
         None,
         "A cookie is set without HttpOnly or Secure, so scripts or plain HTTP can read it.",
         "Call setSecure(true), setHttpOnly(true) and setSameSite before adding the cookie to the response."
+    ),
+    // Go: an `http.Cookie` literal with `Secure: false` / `HttpOnly: false`, or the same
+    // fields assigned after the cookie is made.
+    rule!(
+        "code.insecure-cookie",
+        Low,
+        go,
+        r"\bhttp\.Cookie\s*\{[^}\n]*\b(?:Secure|HttpOnly)\s*:\s*false\b|\.\s*(?:Secure|HttpOnly)\s*=\s*false\b",
+        None,
+        "A cookie is set without HttpOnly or Secure, so scripts or plain HTTP can read it.",
+        "Set Secure: true and HttpOnly: true (and SameSite) on session cookies."
+    ),
+    // C#: ASP.NET Core `CookieOptions` / `HttpCookie` with `HttpOnly = false` or
+    // `Secure = false`, and `CookieSecurePolicy.None`. `Secure = false` counts only after a
+    // cookie on the same line, so another object's `Secure` stays quiet.
+    rule!(
+        "code.insecure-cookie",
+        Low,
+        cs,
+        r"\bHttpOnly\s*=\s*false\b|(?i:cookie)[^;\n]{0,200}?\bSecure\s*=\s*false\b|\bCookieSecurePolicy\.None\b",
+        None,
+        "A cookie is set without HttpOnly or Secure, so scripts or plain HTTP can read it.",
+        "Set HttpOnly = true and Secure = true (and SameSite) on session cookies."
     ),
     rule!(
         "code.jwt-none",
         High,
         js_py,
         // `none` can sit anywhere in the allow list; `[^\]]*` stays inside the list's own brackets.
-        r#"algorithms\s*[:=]\s*\[[^\]]*['"]none['"]|['"]verify_signature['"]\s*:\s*False|jwt\.decode\([^)]*verify\s*=\s*False"#,
+        r#"algorithms\s*[:=]\s*\[[^\]]*['"](?i:none)['"]|['"]verify_signature['"]\s*:\s*False|jwt\.decode\([^)]*verify\s*=\s*False"#,
         None,
         "JWT signatures are not checked, so anyone can forge a token.",
         "Verify tokens with a fixed list of real algorithms (e.g. RS256 or HS256) and the right key."
+    ),
+    // Go (golang-jwt): the `none` algorithm, allowed with `UnsafeAllowNoneSignatureType` or used to
+    // sign with `SigningMethodNone`.
+    rule!(
+        "code.jwt-none",
+        High,
+        go,
+        r"\bjwt\.(?:UnsafeAllowNoneSignatureType|SigningMethodNone)\b",
+        None,
+        "JWT signatures are not checked, so anyone can forge a token.",
+        "Return the real key from the key function and pass jwt.WithValidMethods with the algorithms you sign with."
+    ),
+    // Java and Kotlin (jjwt): parsing a JWT with no signature, `parseClaimsJwt` and
+    // `parsePlaintextJwt` before 0.12, `parseUnsecuredClaims` and `parseUnsecuredContent` after.
+    rule!(
+        "code.jwt-none",
+        High,
+        jvm,
+        r"\.\s*(?:parseClaimsJwt|parsePlaintextJwt|parseUnsecuredClaims|parseUnsecuredContent)\s*\(",
+        None,
+        "JWT signatures are not checked, so anyone can forge a token.",
+        "Parse with parseClaimsJws / parseSignedClaims and a verification key, so an unsigned token is refused."
+    ),
+    // Ruby (jwt gem): the third argument to `JWT.decode(token, key, verify)` turns signature
+    // checks off when it is `false`, so anyone can forge the token. A third argument of `true`
+    // and the two-argument form stay quiet.
+    rule!(
+        "code.jwt-none",
+        High,
+        rb,
+        r"\bJWT\.decode(?:\s*\(\s*|[ \t]+)(?:[^,(){}]|\([^)]*\)|\{[^}]*\})+,(?:[^,(){}]|\([^)]*\)|\{[^}]*\})+,\s*false\b",
+        None,
+        "JWT signatures are not checked, so anyone can forge a token.",
+        "Pass `true` as the verify argument to `JWT.decode` with the right key and a fixed algorithm."
+    ),
+    // jsonwebtoken (Rust): turning the signature check off on a `Validation`, or the
+    // old `dangerous_insecure_decode` helpers, accept a token nobody signed.
+    rule!(
+        "code.jwt-none",
+        High,
+        rust,
+        r"\.\s*insecure_disable_signature_validation\s*\(|\bdangerous_insecure_decode(?:_with_validation)?\b",
+        None,
+        "JWT signatures are not checked, so anyone can forge a token.",
+        "Decode with the real key and `Validation::new` for the algorithm you sign with, and keep the signature check on."
     ),
     rule!(
         "code.cors-wildcard",
@@ -992,16 +1358,47 @@ pub static RULES: &[Rule] = &[
         "CORS allows every origin. Fine for public data; risky for anything behind a login.",
         "List the origins that may call the API instead of *."
     ),
+    // PHP: `rand()`, `mt_rand()`, `uniqid()`, `lcg_value()` and `str_shuffle()` are not made for
+    // secrets (`$resetToken = mt_rand(100000, 999999)`, `'otp' => rand()`,
+    // `$config['csrf_token'] = rand()`); `random_int()` and `random_bytes()` are, and `array_rand`
+    // is another name. PHP function names ignore case. The call must sit in the same statement as
+    // the name and before the next `=>`, so `$token = random_bytes(32); $n = rand();` and
+    // `['token' => random_bytes(32), 'count' => rand()]` stay quiet.
+    rule!(
+        "code.insecure-random",
+        Medium,
+        php,
+        r#"(?:(?:\b|_)(?i:token|secret|password|nonce|salt|session|otp|api_?key)|[a-z](?:Token|Secret|Password|Nonce|Salt|Session|Otp|Key))\w*['"]?\]?\s*(?:=>?|:)(?:[^;=\n]|=[^>\n])*\b(?i:mt_rand|rand|uniqid|lcg_value|str_shuffle)\s*\("#,
+        Some(
+            r#"^\w*?(?:_(?i:count|len|length|size|timeout|delay|ttl|interval|retries|attempts|limit|index|idx|expiry|expires|lifetime|duration|seconds|secs|minutes|hours|days)|[a-z](?:Count|Len|Length|Size|Timeout|Delay|Ttl|TTL|Interval|Retries|Attempts|Limit|Index|Idx|Expiry|Expires|Lifetime|Duration|Seconds|Secs|Minutes|Hours|Days))['"]?\]?\s*[:=]"#
+        ),
+        "A secret value is made with a non-cryptographic random generator, which can be predicted.",
+        "Use random_int() or random_bytes() for tokens, keys and session values."
+    ),
     rule!(
         "code.insecure-random",
         Medium,
         js_py,
-        r"(?:(?:\b|_)(?i:token|secret|password|nonce|salt|session|otp|api_?key)|[a-z](?:Token|Secret|Password|Nonce|Salt|Session|Otp|Key))\w*\s*[:=][^\n]*(?:Math\.random\(\)|random\.(?:random|randint|choice|choices|sample|randrange|getrandbits)\s*\()",
+        r"(?:(?:\b|_)(?i:token|secret|password|nonce|salt|session|otp|api_?key)|[a-z](?:Token|Secret|Password|Nonce|Salt|Session|Otp|Key))\w*\s*[:=][^\n]*(?:Math\.random\(\)|random\.(?:random|randint|choice|choices|sample|randrange|getrandbits|randbytes)\s*\()",
         Some(
             r"^\w*?(?:_(?i:count|len|length|size|timeout|delay|ttl|interval|retries|attempts|limit|index|idx|expiry|expires|lifetime|duration|seconds|secs|minutes|hours|days)|[a-z](?:Count|Len|Length|Size|Timeout|Delay|Ttl|TTL|Interval|Retries|Attempts|Limit|Index|Idx|Expiry|Expires|Lifetime|Duration|Seconds|Secs|Minutes|Hours|Days))\s*[:=]"
         ),
         "A secret value is made with a non-cryptographic random generator, which can be predicted.",
         "Use crypto.randomUUID() / crypto.getRandomValues() in JS, or the secrets module in Python."
+    ),
+    // Ruby: `rand`, `Kernel.rand` and `Random.rand` / `Random.new` are not made for secrets
+    // (`reset_token = rand(36**8).to_s(36)`, `otp: Random.rand(1_000_000)`); `SecureRandom` is,
+    // and a method named `rand` on another object (`gen.rand`) is not Kernel's.
+    rule!(
+        "code.insecure-random",
+        Medium,
+        rb,
+        r#"(?:(?:\b|_)(?i:token|secret|password|nonce|salt|session|otp|api_?key)|[a-z](?:Token|Secret|Password|Nonce|Salt|Session|Otp|Key))\w*\s*[:=][^\n]*(?:(?:^|[^.:\w])rand\b|\b(?:Kernel\.rand|Random\.(?:rand|new))\b)"#,
+        Some(
+            r#"^\w*?(?:_(?i:count|len|length|size|timeout|delay|ttl|interval|retries|attempts|limit|index|idx|expiry|expires|lifetime|duration|seconds|secs|minutes|hours|days)|[a-z](?:Count|Len|Length|Size|Timeout|Delay|Ttl|TTL|Interval|Retries|Attempts|Limit|Index|Idx|Expiry|Expires|Lifetime|Duration|Seconds|Secs|Minutes|Hours|Days))\s*[:=]"#
+        ),
+        "A secret value is made with a non-cryptographic random generator, which can be predicted.",
+        "Use SecureRandom (SecureRandom.hex, SecureRandom.urlsafe_base64) for tokens, keys and session values."
     ),
     // Java: the value is often made on one line and named on the next
     // (`float r = new Random().nextFloat(); String rememberMeKey = ...`), so a secret-like name
@@ -1015,11 +1412,38 @@ pub static RULES: &[Rule] = &[
         "A secret value is made with a non-cryptographic random generator, which can be predicted.",
         "Use java.security.SecureRandom for tokens, keys and session values."
     ),
+    // C#: `System.Random` (and `Random.Shared`) is not made for secrets either; as in Java the
+    // value is often made on one line and named on the next, so a secret-like name assigned within
+    // the next 200 characters counts, or one assigned on the same line. `RandomNumberGenerator` is
+    // the safe one.
+    rule!(
+        "code.insecure-random",
+        Medium,
+        cs,
+        r"(?:\bnew\s+(?:System\.)?Random\s*\([^)]*\)|\bRandom\.Shared\b)[\s\S]{0,200}?(?:(?:\b|_)(?i:token|secret|password|passwd|nonce|salt|session|otp|csrf|api_?key)|[a-z](?:Token|Secret|Password|Nonce|Salt|Session|Otp|Key|Csrf))\w*\s*=[^=>]|(?:(?:\b|_)(?i:token|secret|password|passwd|nonce|salt|session|otp|csrf|api_?key)|[a-z](?:Token|Secret|Password|Nonce|Salt|Session|Otp|Key|Csrf))\w*\s*=[^=>;\n][^;\n]*(?:\bnew\s+(?:System\.)?Random\s*\(|\bRandom\.Shared\b)",
+        None,
+        "A secret value is made with a non-cryptographic random generator, which can be predicted.",
+        "Use System.Security.Cryptography.RandomNumberGenerator for tokens, keys and session values."
+    ),
+    // Go: the `math/rand` helpers (`rand.Intn`, `rand.Int63`, `rand.Uint64`, v2's `rand.IntN`...)
+    // are not made for secrets (`resetToken := rand.Intn(1000000)`). `crypto/rand` has only
+    // `Int`, `Read`, `Prime` and `Text`, so those names are left out.
+    rule!(
+        "code.insecure-random",
+        Medium,
+        go,
+        r#"(?:(?:\b|_)(?i:token|secret|password|nonce|salt|session|otp|api_?key)|[a-z](?:Token|Secret|Password|Nonce|Salt|Session|Otp|Key))\w*\s*(?:[:=]|\b(?:string|int|int64|uint64)\s*=)[^\n]*\brand\.(?:Intn|IntN|Int31n?|Int32N?|Int63n?|Int64N?|Uint32|Uint64|UintN|Float32|Float64|Perm|N)\s*\("#,
+        Some(
+            r#"^\w*?(?:_(?i:count|len|length|size|timeout|delay|ttl|interval|retries|attempts|limit|index|idx|expiry|expires|lifetime|duration|seconds|secs|minutes|hours|days)|[a-z](?:Count|Len|Length|Size|Timeout|Delay|Ttl|TTL|Interval|Retries|Attempts|Limit|Index|Idx|Expiry|Expires|Lifetime|Duration|Seconds|Secs|Minutes|Hours|Days))\s*[:=]"#
+        ),
+        "A secret value is made with a non-cryptographic random generator, which can be predicted.",
+        "Use crypto/rand (rand.Read, rand.Text) for tokens, keys and session values."
+    ),
     rule!(
         "code.debug-enabled",
         Medium,
         py,
-        r"\.run\([^)]*\bdebug\s*=\s*True",
+        r"\.run\([^)]*\bdebug\s*=\s*True|\brun_simple\s*\([^)]*\buse_debugger\s*=\s*True\b|\bDebuggedApplication\s*\((?:[^)]*\bevalex\s*=\s*True\b|[^,()]*,\s*True\b)",
         None,
         "The app runs in debug mode; the debugger can run code and leaks internals.",
         "Turn debug off outside local development (read it from the environment)."
@@ -1037,14 +1461,36 @@ pub static RULES: &[Rule] = &[
         "The app runs in debug mode; the debugger can run code and leaks internals.",
         "Turn debug off outside local development (read it from the environment)."
     ),
+    // FastAPI and Starlette take the same switch in the constructor: `debug=True` sends the
+    // full traceback to the client on any error. A False value or a call without `debug`
+    // stays quiet.
+    rule!(
+        "code.debug-enabled",
+        Medium,
+        py,
+        r#"\b(?:FastAPI|Starlette)\s*\([^)]*\bdebug\s*=\s*True\b"#,
+        None,
+        "The app runs in debug mode; the debugger can run code and leaks internals.",
+        "Turn debug off outside local development (read it from the environment)."
+    ),
     rule!(
         "code.debug-enabled",
         Medium,
         django_settings,
-        r"(?m)^\s*DEBUG\s*=\s*True\b",
+        r"(?m)^\s*DEBUG(?:\s*:\s*bool)?\s*=\s*True\b",
         None,
         "Django DEBUG is on; error pages leak settings and code.",
         "Set DEBUG from the environment and keep it False in production."
+    ),
+    // PHP: `ini_set('display_errors', ...)` turned on in code, which shows errors to visitors.
+    rule!(
+        "code.debug-enabled",
+        Medium,
+        php,
+        r#"\bini_set\s*\(\s*['"]display_errors['"]\s*,\s*(?:['"](?i:1|on|true|stdout|stderr)['"]|1|true)\s*\)"#,
+        None,
+        "PHP shows errors to visitors; they leak file paths, queries and code.",
+        "Keep display_errors off outside local development and log errors instead (log_errors)."
     ),
     rule!(
         "code.template-injection",
@@ -1082,6 +1528,12 @@ pub static RULES: &[Rule] = &[
         "A template is built from request input, so users can run code in the template engine (SSTI).",
         "Render fixed template files and pass user input only as variables."
     ),
+    // `dill` and `cloudpickle` read the pickle format (cloudpickle's `loads` is `pickle.loads`),
+    // `pickle.Unpickler(f).load()` is what `pickle.load` does under the hood, and
+    // `jsonpickle.decode` rebuilds any object the JSON names: all of them run code from the
+    // data. `\bpickle` does not match inside `cloudpickle` or `jsonpickle`, so they are named.
+    // `dumps` and `encode` write data and stay quiet.
+    //
     // Split from yaml.load/load_all below: `unless` is matched against the
     // whole line, so a SafeLoader call on the same line would otherwise hide
     // an unsafe call (e.g. `yaml.unsafe_load(x); yaml.load(y,
@@ -1091,7 +1543,7 @@ pub static RULES: &[Rule] = &[
         "code.unsafe-deserialization",
         High,
         py,
-        r"\bpickle\.loads?\s*\(|\byaml\.unsafe_load\s*\(|\bmarshal\.loads?\s*\(",
+        r"\b(?:pickle|dill|cloudpickle)\.loads?\s*\(|\bpickle\.Unpickler\s*\(|\bjsonpickle\.decode\s*\(|\byaml\.unsafe_load\s*\(|\bmarshal\.loads?\s*\(|\b(?:pd|pandas)\.read_pickle\s*\(|\bjoblib\.load\s*\(|\b(?:np|numpy)\.load\s*\([^)\n]*\ballow_pickle\s*=\s*True\b",
         None,
         DESER_MSG,
         DESER_FIX
@@ -1122,7 +1574,9 @@ pub static RULES: &[Rule] = &[
         High,
         py,
         r"\byaml\.load\s*\(|\byaml\.load_all\s*\(",
-        Some(r"Loader\s*=\s*(?:yaml\.)?C?SafeLoader"),
+        Some(
+            r"Loader\s*=\s*(?:yaml\.)?C?(?:Safe|Base)Loader|^[\w.]+\s*\(\s*(?:[^,()]|\([^()]*\))*,\s*(?:yaml\.)?C?(?:Safe|Base)Loader\b"
+        ),
         DESER_MSG,
         DESER_FIX
     ),
@@ -1130,7 +1584,7 @@ pub static RULES: &[Rule] = &[
         "code.unsafe-deserialization",
         High,
         jvm,
-        r"\bnew\s+ObjectInputStream\s*\(|\bXMLDecoder\s*\(",
+        r"(?:\bnew\s+|\breturn\s+|[=(,{][ \t]*|(?m:^)[ \t]*)(?:java\.io\.)?ObjectInputStream\s*\(|\bXMLDecoder\s*\(|\.\s*enableDefaultTyping\s*\(|\bLaissezFaireSubTypeValidator\s*\.\s*instance\b",
         None,
         DESER_MSG,
         DESER_FIX
@@ -1139,7 +1593,7 @@ pub static RULES: &[Rule] = &[
         "code.unsafe-deserialization",
         Critical,
         php,
-        r"\bunserialize\s*\(\s*\$_(?:GET|POST|REQUEST|COOKIE)\b",
+        r"\bunserialize\s*\(\s*(?:[A-Za-z_][A-Za-z0-9_]*\s*\(\s*)*\$_(?:GET|POST|REQUEST|COOKIE)\b",
         None,
         DESER_MSG,
         DESER_FIX
@@ -1148,7 +1602,7 @@ pub static RULES: &[Rule] = &[
         "code.unsafe-deserialization",
         High,
         rb,
-        r"\bMarshal\.load\s*\(|\bMarshal\.restore\s*\(|\bYAML\.load\s*\(|\bYAML\.unsafe_load\s*\(",
+        r"\bMarshal\.load\s*\(|\bMarshal\.restore\s*\(|\b(?:YAML|Psych)\.load\s*\(|\b(?:YAML|Psych)\.unsafe_load\s*\(",
         // No safe_load exception: the pattern never matches YAML.safe_load,
         // so keeping it here only let a safe call on the same line hide an
         // unsafe one. permitted_classes stays: YAML.load with an allow list
@@ -1161,7 +1615,7 @@ pub static RULES: &[Rule] = &[
         "code.unsafe-deserialization",
         High,
         cs,
-        r"\bBinaryFormatter\b|\bNetDataContractSerializer\b|TypeNameHandling\.(?:All|Auto|Objects)",
+        r"\b(?:Binary|Soap|Los|ObjectState)Formatter\b|\bNetDataContractSerializer\b|TypeNameHandling\.(?:All|Auto|Objects)",
         None,
         DESER_MSG,
         DESER_FIX
@@ -1179,7 +1633,7 @@ pub static RULES: &[Rule] = &[
         "code.sql-grant-all",
         Medium,
         sql,
-        r"(?i)\bGRANT\s+ALL(?:\s+PRIVILEGES)?\s+ON\s+\*\.\*",
+        r"(?i)\bGRANT\s+ALL(?:\s+PRIVILEGES)?\s+ON\s+\*\.\*|\b(?:CREATE|ALTER)\s+(?:USER|ROLE)\b[^;]*\bSUPERUSER\b|\bALTER\s+SERVER\s+ROLE\s+\[?sysadmin\]?\s+ADD\s+MEMBER\b|\bsp_addsrvrolemember\b[^;]*(?:,\s*|@rolename\s*=\s*)[\[']?sysadmin\b",
         None,
         "A database user gets every privilege on every database.",
         "Grant only the privileges the app needs on its own database."
@@ -1188,7 +1642,7 @@ pub static RULES: &[Rule] = &[
         "code.sql-plaintext-password",
         Medium,
         sql,
-        r"(?i)\bIDENTIFIED\s+(?:WITH\s+(?:'[^']*'|\w+)\s+)?BY\s+'([^']+)'|\bWITH\s+PASSWORD\s+'([^']+)'|\bCREATE\s+(?:USER|ROLE)\b[^;]*\bPASSWORD\s+'([^']+)'",
+        r#"(?i)\bIDENTIFIED\s+(?:WITH\s+(?:'[^']*'|"[^"]*"|\w+)\s+)?BY\s+(?:'([^']+)'|"([^"]+)")|\bWITH\s+PASSWORD\s+'([^']+)'|\b(?:CREATE|ALTER)\s+(?:USER|ROLE)\b[^;]*\bPASSWORD\s+'([^']+)'|\bSET\s+PASSWORD\b[^;]*=\s*'([^']+)'"#,
         None,
         "A database password is written in a SQL file.",
         "Create users with passwords passed in at deploy time, not stored in migrations."
@@ -1415,6 +1869,94 @@ fn has_shell_list_add(visible: &str, list: &str) -> bool {
 /// Verifies receiver-bound JVM `code.command-injection` matches (`r.exec(...)` and
 /// `args.add("-c")`) against the enclosing scope so findings anchor at the sink line without
 /// cross-variable or cross-method false positives.
+static RAILS_OWN_HOST_ONLY: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r",\s*allow_other_host:\s*false\b").unwrap());
+
+/// Whether the Rails `redirect_to` call whose match is `matched`, ending at `end` in `src`, passes
+/// `allow_other_host: false`. The call is read to its end: on to the next line while a bracket
+/// is open or the line ends with a comma, at most 2048 bytes. Strings and `#` comments are
+/// blanked first, so the option named in a comment or a string does not count.
+pub(crate) fn rails_redirect_own_host_only(src: &str, matched: &str, end: usize) -> bool {
+    let mut depth: i32 = 0;
+    for c in matched.chars() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ => {}
+        }
+    }
+    let rest = &src[end..];
+    let cut = (0..=rest.len().min(2048))
+        .rev()
+        .find(|&i| rest.is_char_boundary(i))
+        .unwrap_or(0);
+    let rest = &rest[..cut];
+    let mut code = String::with_capacity(rest.len());
+    let mut quote: Option<char> = None;
+    let mut comment = false;
+    let mut last = ',';
+    let mut chars = rest.chars();
+    while let Some(c) = chars.next() {
+        if c == '\n' {
+            comment = false;
+            if quote.is_none() && depth <= 0 && last != ',' {
+                break;
+            }
+            code.push(' ');
+            continue;
+        }
+        if comment {
+            continue;
+        }
+        if let Some(q) = quote {
+            if c == '\\' {
+                chars.next();
+            } else if c == q {
+                quote = None;
+            }
+            code.push(' ');
+            continue;
+        }
+        match c {
+            '\'' | '"' => {
+                quote = Some(c);
+                code.push(' ');
+                continue;
+            }
+            '#' => {
+                comment = true;
+                continue;
+            }
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ => {}
+        }
+        if !c.is_whitespace() {
+            last = c;
+        }
+        code.push(c);
+    }
+    RAILS_OWN_HOST_ONLY.is_match(&code)
+}
+
+/// Whether `at` is inside a Blade `{{-- ... --}}` comment.
+pub(crate) fn inside_blade_comment(src: &str, at: usize) -> bool {
+    let before = &src[..at];
+    before
+        .rfind("{{--")
+        .is_some_and(|open| !before[open..].contains("--}}"))
+}
+
+/// Whether the ERB `<%==` tag at `at` in `src` is only text inside an ERB comment, `<%# ... %>`:
+/// the nearest `<%` before it opens a comment that no `%>` has closed yet.
+pub(crate) fn inside_erb_comment(src: &str, at: usize) -> bool {
+    let before = &src[..at];
+    match before.rfind("<%") {
+        Some(open) => before[open..].starts_with("<%#") && !before[open..].contains("%>"),
+        None => false,
+    }
+}
+
 pub(crate) fn keep_jvm_command_injection(
     file: &FileInfo,
     src: &str,
@@ -1999,9 +2541,20 @@ pub(crate) fn java_match_masked(
     at: usize,
     cache: &mut JavaFile,
 ) -> bool {
-    if !java(file) {
-        return false;
-    }
+    java(file) && masked_at(src, at, cache)
+}
+
+/// Like `java_match_masked`, for a Kotlin file too (its strings and comments mask the same way).
+pub(crate) fn jvm_match_masked(
+    file: &FileInfo,
+    src: &str,
+    at: usize,
+    cache: &mut JavaFile,
+) -> bool {
+    (java(file) || kotlin(file)) && masked_at(src, at, cache)
+}
+
+fn masked_at(src: &str, at: usize, cache: &mut JavaFile) -> bool {
     let Some(code) = cache
         .masked
         .get_or_insert_with(|| java_masked(src))

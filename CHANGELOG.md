@@ -2,6 +2,379 @@
 
 ## Unreleased
 
+- Code: `code.command-injection` in Go now also reports `exec.CommandContext` when the context argument
+  is a call or field expression (such as `r.Context()` or `context.Background()`), and `exec.Command` /
+  `exec.CommandContext` with `zsh`, `dash`, `powershell` or `pwsh` followed by `-c` or `-Command` (#680 by @brixtonpham).
+- Code: `code.weak-cipher` now has a Rust entry: RustCrypto's `Des`, `TdesEde2/3`, `TdesEee2/3` and `Rc4`
+  constructors (`::new`, `::new_from_slice`) and the ECB types `ecb::Encryptor`, `ecb::Decryptor` and
+  `Ecb<..>`. `Aes256Gcm` and `cbc::Encryptor` stay quiet (#679 by @tannn86).
+- Code: `code.xss-raw-html` now has a Laravel Blade entry: `{!! ... !!}` in `.blade.php` views, except `e(...)`,
+  `htmlspecialchars(...)`, `nl2br(e(...))`, a quoted literal, `@{!! ... !!}` and `{{-- --}}` comments (#652 by @tannn86).
+- Agent: `agent.sensitive-file-access` now also reports a home folder written out in full
+  (`/root/`, `/home/<name>/`, `/Users/<name>/`, `C:\Users\<name>\`) before every known credential
+  file, not just `.ssh` (`/root/.kube/config`, `/Users/user/.npmrc`) (#663 by @tannn86).
+- Code: `code.unsafe-deserialization` no longer reports `yaml.load` with `BaseLoader` or `CBaseLoader`,
+  by name or by position, since they build no Python objects (#655 by @tannn86).
+- Code: `code.command-injection` in Rust now also reports `Command::new` with `zsh`, `dash`, `powershell`
+  or `pwsh` followed by `-c` or `-Command`, not only `sh`, `bash` and `cmd` (#657 by @tannn86).
+- Code: `code.path-traversal` in Python now also reports paths built with `%` tuple values or
+  positional and keyword `.format()` request values (#659 by @leninworld).
+- Agent: Roo Code commands (`.roo/commands/`) and mode rules (`.roo/rules-<mode>/`, like `.roo/rules-code/`)
+  are now read as agent files, so prompt injection in them is reported like in `.roo/rules/` (#656 by @tridev-tej).
+- Code: `code.path-traversal` now also reports JavaScript write and remove calls with a request value in
+  the path: `writeFile`, `writeFileSync`, `appendFile`, `appendFileSync`, `createWriteStream`, `rm` and
+  `rmSync` (#660 by @tannn86).
+- Code: `code.command-injection` now reports a PHP backtick command that starts its own line on that
+  line, not on the line above (#661 by @tannn86).
+- Code: `code.weak-cipher` now also reports Ruby's per-cipher classes: `OpenSSL::Cipher::AES.new(128, :ECB)`,
+  `AES128/192/256.new(:ECB)`, and `OpenSSL::Cipher::RC4.new`, `RC2.new` and `BF.new` (#654 by @tannn86).
+- Code: `code.sql-injection` now also reports a `format!` query passed to Rust's `query_one`,
+  `query_opt` and `prepare_cached` (#653 by @tannn86).
+- Code: `code.weak-hash` now also reports .NET's `IncrementalHash.CreateHash(HashAlgorithmName.MD5)` /
+  `...SHA1)` and `HashAlgorithm.Create("MD5")` / `HashAlgorithm.Create("SHA1")` (#658 by @tannn86).
+- Agent: OpenCode custom commands and agents (`.opencode/commands/*.md`, `.opencode/agents/*.md`, and the
+  older singular `.opencode/command/` and `.opencode/agent/`) are now read as agent files, so prompt
+  injection, remote scripts and sensitive file reads in them are reported (#664 by @jay23606).
+- Code: `code.weak-hash` now also reports Node's one-shot `crypto.hash("md5", ...)` /
+  `crypto.hash("sha1", ...)` and Web Crypto's `crypto.subtle.digest("SHA-1", ...)` (#662 by @JuanMCanchala).
+- Agent: VS Code and Copilot custom agents (`.github/agents/*.agent.md`) and chat modes
+  (`.github/chatmodes/*.chatmode.md`) are now read as agent files, so prompt injection in them is
+  reported like it already was for `.github/prompts/` (#598 by @jay23606).
+- Code: `code.unsafe-deserialization` now also reports Kotlin's `ObjectInputStream(input)`, written
+  without `new`, and the fully qualified `java.io.ObjectInputStream(...)` (#563 by @Moaz-Khur).
+- Agent: `agent.sensitive-file-access` now also reports Windows home paths: `%USERPROFILE%\`,
+  `$env:USERPROFILE\` and `~\` followed by a known credential file, with `\` between folders
+  (`%USERPROFILE%\.aws\credentials`, `~\.docker\config.json`) (#596 by @Moaz-Khur).
+- Code: `code.weak-hash` now also reports pycryptodome's `MD5.new(...)` / `SHA1.new(...)` and
+  crypto-js's `CryptoJS.MD5(...)` / `CryptoJS.SHA1(...)` (#579 by @Moaz-Khur).
+- Code: `code.open-redirect` now also reports Fastify's `reply.redirect(request.query...)` and Koa's
+  `ctx.redirect(ctx.query...)` / `ctx.request.query` / `ctx.request.body` (#581 by @Moaz-Khur).
+- Code: `code.unsafe-deserialization` now also reports Jackson's `enableDefaultTyping()` and
+  `LaissezFaireSubTypeValidator.instance`, which let the JSON pick any class (#570 by @Moaz-Khur).
+- Code: `code.path-traversal` in JavaScript now also reports a path built with a template literal
+  (`${req.query...}`) or joined with `+` to a request value (#583 by @Moaz-Khur).
+- Code: `code.path-traversal` in Python now also reports a path built from a string joined with `+`
+  to a request value, or an f-string with a `{request.` hole (#582 by @Moaz-Khur).
+- Code: `code.weak-hash` now also reports .NET's static `MD5.HashData`, `SHA1.HashData` and their
+  `HashDataAsync` forms (#566 by @Moaz-Khur).
+- Code: `code.command-injection` in Rust now also reads a `Command::new("sh")` chain whose `-c`
+  argument is on a later line (#564 by @Moaz-Khur).
+- Code: `code.debug-enabled` now also reports the Werkzeug debugger turned on with
+  `run_simple(..., use_debugger=True)` or `DebuggedApplication(app, evalex=True)` (#584 by @Moaz-Khur).
+- Code: `code.xss-raw-html` now has a Razor entry: `Html.Raw(...)` with anything but a string literal
+  in `.cshtml` and `.razor` views (#573 by @Moaz-Khur).
+- Code: `code.jwt-none` now has a Rust entry: jsonwebtoken's `insecure_disable_signature_validation()`
+  and `dangerous_insecure_decode` (#575 by @Moaz-Khur).
+- Code: `code.ssrf` now also reports a PHP request value set as cURL's `CURLOPT_URL`, through
+  `curl_setopt` or `curl_setopt_array` (#572 by @Moaz-Khur).
+- Code: `code.unsafe-deserialization` no longer reports `yaml.load(stream, yaml.SafeLoader)` (or
+  `CSafeLoader`) when the safe loader is passed by position (#574 by @Moaz-Khur).
+- Code: `code.weak-cipher` now has a Ruby entry: `OpenSSL::Cipher.new` with a DES, RC2, RC4 or Blowfish
+  cipher, or an ECB mode (#568 by @Moaz-Khur).
+- Agent: Cursor commands (`.cursor/commands/`) and Windsurf workflows (`.windsurf/workflows/`) are now
+  read as agent files (#597 by @Moaz-Khur).
+- Code: `code.sql-injection` in Rust now also reads `format!` queries passed to `sql_query`, `query_row`,
+  `execute_batch`, `simple_query` and `batch_execute` (#565 by @Moaz-Khur).
+- Code: `code.sql-grant-all` now also reports SQL Server logins added to the `sysadmin` server
+  role, through `ALTER SERVER ROLE sysadmin ADD MEMBER` or `sp_addsrvrolemember`, which grants
+  every privilege on the server. Other server roles and `DROP MEMBER` stay quiet (#601 by @jay23606).
+- Code: `code.weak-cipher` now also reports crypto-js `CryptoJS.DES`, `CryptoJS.TripleDES`,
+  `CryptoJS.RC4` and `CryptoJS.mode.ECB` (#588 by @Moaz-Khur).
+- Code: `code.unsafe-deserialization` now also reports `pandas.read_pickle`, `joblib.load`, and
+  `numpy.load` with `allow_pickle=True`, which all read pickle data (#578 by @Moaz-Khur).
+- Code: `code.unsafe-deserialization` now also reports Ruby's `Psych.load` and `Psych.unsafe_load`,
+  the same calls as `YAML.load` and `YAML.unsafe_load` (#571 by @Moaz-Khur).
+- Code: `code.unsafe-deserialization` now also reports C#'s `SoapFormatter`, `LosFormatter` and
+  `ObjectStateFormatter`, like `BinaryFormatter` (#569 by @Moaz-Khur).
+- Code: `code.weak-hash` now also reports Java's Apache Commons Codec `DigestUtils.md5`, `md5Hex`,
+  `sha1` and `sha1Hex`, and Guava's `Hashing.md5()` and `Hashing.sha1()` (#567 by @Moaz-Khur).
+- Code: `code.insecure-random` now also reports a secret-like name set from Python's
+  `random.randbytes(...)`, which uses the same predictable generator as `random.choice` (#576 by @Moaz-Khur).
+- Mobile: `mobile.android-cleartext` now also reads Expo's `app.json`, `app.config.js` and
+  `app.config.ts`, and reports `usesCleartextTraffic` (quoted key or not) set to `true`, as the
+  `expo-build-properties` plugin writes it into the manifest. `false` stays quiet (#600 by @kanalia7355).
+- Config: `config.tf-public-bucket` now also reports a Google Cloud Storage bucket opened to
+  `allUsers` or `allAuthenticatedUsers` through `google_storage_bucket_iam_member` or
+  `google_storage_bucket_iam_binding`. The same member on another resource, such as a public
+  Cloud Run invoker, stays quiet (#595 by @kanalia7355).
+- Config: `config.gha-unpinned-action` now also reports `uses: docker://...` when the image has
+  no tag or the tag is `latest`, quoted or not and with a registry host and port in front, so a
+  container image pulled at run time is pinned like an action. A tagged image
+  (`docker://alpine:3.20`) or one pinned by digest stays quiet (#594 by @kanalia7355).
+- Mobile: `mobile.world-readable` now also reports `File.setReadable`, `setWritable` and
+  `setExecutable` called with `(true, false)` in Java and Kotlin, which open a file to every app;
+  the one-argument forms and `ownerOnly` true stay quiet (#599 by @JuanMCanchala).
+- Code: `code.command-injection` now also reports `os.system`, `os.popen`, `subprocess.getoutput`,
+  `subprocess.getstatusoutput` and `asyncio.create_subprocess_shell` when the command is a string
+  literal followed by `.format(...)` with input in it (#586 by @jay23606).
+- Code: `code.xss-reflected` now also reports Python request input put into HTML with `%` or
+  `.format(` in a Flask `return` or in `HttpResponse(` / `make_response(` / `Response(`, like the
+  f-string and `+` forms; a value passed through `escape(...)` first stays quiet (#585 by @jay23606).
+- CLI: `--list-rules` now refuses an unknown `--fail-on` value with the same
+  `unknown --fail-on` error and exit 2 a scan gets, instead of listing the rules;
+  a valid value still lists them (#592 by @Jackzigen).
+- Code: `code.tls-verify-off` now also reports Java's `NoopHostnameVerifier` (`.INSTANCE` or `new`)
+  and `ALLOW_ALL_HOSTNAME_VERIFIER`, which accept a certificate for any host name. The import and
+  `DefaultHostnameVerifier` stay quiet (#577 by @jay23606).
+- Code: `code.ssrf` now also reports a request value passed to Python's `requests.patch`,
+  `requests.delete`, `requests.options` and `httpx.put`, `httpx.patch`, `httpx.delete`,
+  `httpx.head` and `httpx.options`, which were missed like `requests.get` (#587 by @jay23606).
+- Code: `code.insecure-cookie` now also reports C#'s `HttpOnly = false`, `Secure = false` on a
+  cookie (`new CookieOptions { Secure = false }`) and `CookieSecurePolicy.None` (#616 by @cykaan).
+- Code: `code.tls-verify-off` now also reports aiohttp's `ssl=False` on a request or a
+  `TCPConnector` (and the older `verify_ssl=False`) and urllib3's `cert_reqs="CERT_NONE"`. A
+  bare `ssl=False` elsewhere, such as a database driver's, stays quiet (#615 by @cykaan).
+- Code: `code.eval` now also reports `setTimeout` and `setInterval` called with a string built
+  from a value (`setTimeout("show(" + id + ")", 100)`, a template with `${...}`), which the
+  browser compiles and runs like `eval`. A function, or a fixed string, stays quiet (#580 by @cykaan).
+- Code: `code.command-injection` now also reports PHP's backtick operator with a variable in it
+  (`` $out = `ls $dir`; ``), which runs the string as a shell command like `shell_exec`. Backticks
+  quoting names inside a SQL string stay quiet (#613 by @cykaan).
+- Code: `code.command-injection` now also reports C#'s `Process.Start` and `new ProcessStartInfo`
+  when they start a shell (`cmd.exe`, `sh`, `bash`, PowerShell) with arguments built by `+` or
+  an interpolated string (`Process.Start("cmd.exe", "/c dir " + folder)`) (#612 by @cykaan).
+- Code: `code.insecure-random` now also reports Go's `math/rand` helpers (`rand.Intn`,
+  `rand.Int63`, `rand.Uint64`, v2's `rand.IntN`...) when the value gets a secret-like name
+  (`resetToken := rand.Intn(1000000)`). `crypto/rand` stays quiet (#611 by @cykaan).
+- Code: `code.insecure-random` now also reports C#'s `new Random()` and `Random.Shared` when a
+  secret-like name (token, session, key, otp...) follows within 200 characters, as for Java.
+  `RandomNumberGenerator` stays quiet (#610 by @cykaan).
+- Code: `code.insecure-random` now also reports Ruby's `rand`, `Kernel.rand`, `Random.rand` and
+  `Random.new` when the value gets a secret-like name (`reset_token = rand(36**8).to_s(36)`).
+  `SecureRandom` stays quiet (#609 by @cykaan).
+- Code: `code.insecure-random` now also reports PHP's `rand()`, `mt_rand()`, `uniqid()`,
+  `lcg_value()` and `str_shuffle()` when the value gets a secret-like name (`$resetToken`,
+  `'otp' =>`, `$config['csrf_token'] =`), in any letter case. `random_int()` and `random_bytes()`
+  stay quiet (#608 by @cykaan).
+- Secrets: `secret.doppler-token` now also reports a Doppler personal token right after an escaped `\n`, `\r`
+  or `\t` in a quoted string, like the other provider rules (#591 by @cykaan).
+- Secrets: `secret.postman-api-key` now also reports a Postman API key right after an escaped `\n`, `\r`
+  or `\t` in a quoted string, like the other provider rules (#590 by @cykaan).
+- Secrets: `secret.twilio-api-key` now also reports a Twilio API key right after an escaped `\n`, `\r`
+  or `\t` in a quoted string, like the other provider rules (#589 by @cykaan).
+- Config: `config.privileged-container` also reports a GitHub Actions `options: --privileged` on a
+  job or service container (`docker run --privileged` under the hood), as a whole word (#593 by @jay23606).
+- Secrets: `secret.private-key` also reports a PuTTY `.ppk` private key (a `PuTTY-User-Key-File-2:`
+  or `-3:` header followed by `Private-Lines:`), encrypted or not (#602 by @jay23606).
+- MCP: `initialize` answers with a protocol version the server supports (`2025-06-18`,
+  `2025-03-26` or `2024-11-05`) instead of echoing back whatever the client sent; an unknown
+  or missing version gets `2025-06-18` (#492 by @anhnt256).
+- MCP: `scan` refuses an explicit `"severity": null` with the same `unknown severity` error a
+  typo gets, instead of quietly scanning at `low`; a missing `severity` still means `low` (#491 by @anhnt256).
+- Secrets: `secret.telegram-bot-token` now also reports a token right after an escaped `\n`, `\r`
+  or `\t` in a quoted string, and a second token after an escape is masked too (#490 by @anhnt256).
+- Secrets: `secret.databricks-token` now also reports a token right after an escaped `\n`, `\r`
+  or `\t` in a quoted string, like the other provider rules (#489 by @anhnt256).
+- Secrets: `secret.pypi-token` now also reports a token right after an escaped `\n`, `\r`
+  or `\t` in a quoted string, like the other provider rules (#488 by @anhnt256).
+- Secrets: `secret.shopify-token` now also reports a token right after an escaped `\n`, `\r`
+  or `\t` in a quoted string, like the other provider rules (#487 by @anhnt256).
+- Secrets: `secret.gitlab-token` now also reports a token right after an escaped `\n`, `\r`
+  or `\t` in a quoted string, like the other provider rules (#486 by @anhnt256).
+- CLI: `--json` now adds the same `incomplete` list as MCP `scan`, one sentence per reason, when
+  the scan did not finish. A finished scan's JSON is unchanged (#493 by @seuthootDev).
+- Mobile: `mobile.webview-file-access` in Java and Kotlin now needs `= true` or
+  `setAllow...FromFileURLs(true)`, so a getter read, a trailing comment or a log string that names
+  the setting is no longer a high finding. The bare React Native prop is still read in `js`, `jsx`,
+  `ts` and `tsx` files (#498 by @seuthootDev).
+- Agent: `agent.sensitive-file-access` now also reports `~/.gnupg` and the Azure CLI token caches
+  `~/.azure/msal_token_cache.json` and `~/.azure/accessTokens.json` (also as `$HOME` or `${HOME}`).
+  Instructions that forbid them, and project folders such as `./.gnupg-test/`, stay quiet (#508 by @luciertanner).
+- Config: `config.nginx-autoindex` and `config.weak-tls-version` now also read nginx image templates
+  named `*.conf.template` (such as `templates/default.conf.template`). Other `.template` files stay
+  unread (#505 by @luciertanner).
+- Config: `config.weak-tls-version` now also reads Apache `SSLProxyProtocol`, so
+  `SSLProxyProtocol all -SSLv3` is reported. `SSLProxyProtocol -all +TLSv1.2 +TLSv1.3` and
+  commented-out lines stay quiet (#504 by @luciertanner).
+- Config: `config.remote-script` now also reports `eval "$(curl ...)"` and `eval "$(wget ...)"`,
+  like `agent.remote-script` already did. `eval "$(ssh-agent -s)"` and commented-out lines stay quiet
+  (#501 by @luciertanner).
+- Mobile: `mobile.ios-ats-disabled` now also reads Expo's `app.json`, `app.config.js` and
+  `app.config.ts`, and reports `NSAllowsArbitraryLoads` (and the `InWebContent` / `ForMedia` forms)
+  set to `true` under `ios.infoPlist`. `false` stays quiet (#499 by @luciertanner).
+- Code: `code.sql-grant-all` now also reports PostgreSQL roles made superusers with `CREATE|ALTER
+  USER|ROLE ... SUPERUSER`. `NOSUPERUSER` stays quiet (#495 by @luciertanner).
+- Agent: `agent.sensitive-file-access` now also reports `.ssh` under a home folder written
+  out in full (`/root/.ssh`, `/home/<name>/.ssh`, `/Users/<name>/.ssh`,
+  `%USERPROFILE%\.ssh`). A project path such as `tests/fixtures/.ssh/config` stays
+  quiet (#509 by @anhnt256).
+- Code: `code.sql-plaintext-password` now also reports PostgreSQL `ALTER USER|ROLE ... PASSWORD '...'`
+  (with or without `WITH` or `ENCRYPTED`) and MySQL `SET PASSWORD FOR ... = '...'`. `PASSWORD NULL`
+  stays quiet (#494 by @luciertanner).
+- Code: `code.xss-reflected` now also reports a Flask view that returns request input
+  directly, in an f-string or joined to a literal with `+`. A value passed through
+  `escape(...)` first stays quiet (#511 by @anhnt256).
+- Code: `code.weak-cipher` now also reports PyCryptodome `DES3.new(...)`, `ARC2.new(...)` and
+  `Blowfish.new(...)`, and `algorithms.TripleDES(...)`, `algorithms.ARC4(...)` and
+  `algorithms.Blowfish(...)` from `cryptography`. `AES.new(...)` and `algorithms.AES(...)` with
+  GCM stay quiet (#513 by @anhnt256).
+- Config: `config.remote-script` now also reports a download piped to `dash`, `ksh` or `node`,
+  matching `agent.remote-script`. A look-alike such as `dashboard-cli` stays quiet
+  (#502 by @kanalia7355).
+- Code: `code.tls-verify-off` now also reports Go's `cfg.InsecureSkipVerify = true` set as a
+  field after the `tls.Config` is made, not only the struct-literal form. Setting it to `false`
+  and comparing with `== true` stay quiet (#512 by @anhnt256).
+- Config: `config.docker-socket-mount` now also reports the k3s containerd socket
+  (`/run/k3s/containerd/containerd.sock`) and the CRI-O socket (`/run/crio/crio.sock`), with or
+  without `/var`, in Compose volumes and Kubernetes `hostPath` (#507 by @slvs26).
+- Code: `code.jwt-none` now also reports Ruby's `JWT.decode(token, key, false)`, where the
+  `false` verify argument turns signature checks off. A third argument of `true` and the
+  two-argument form stay quiet (#516 by @anhnt256).
+- Code: `code.eval` in Ruby now also reports `eval` without parentheses (`eval params[:expr]`)
+  and the string forms of `instance_eval`, `class_eval` and `module_eval`. The block forms
+  (`instance_eval { ... }`, `class_eval do`) stay quiet (#518 by @anhnt256).
+- Config: `config.docker-add-url` now also reports the JSON form, such as
+  `ADD ["https://example.com/tool.tar.gz", "/opt/"]`, including a URL after a local
+  source. A JSON-form local file, a URL in the destination slot, and a
+  `--checksum=` JSON form stay quiet (#503 by @kanalia7355).
+- CLI: an empty `NO_COLOR=` no longer turns terminal colors off; only a present, non-empty
+  `NO_COLOR` does, as no-color.org specifies (#497 by @kanalia7355).
+- Config: `config.tf-public-bucket` now also reports `acl = "authenticated-read"`, which gives
+  read access to any AWS account. `acl = "private"` and commented-out lines stay quiet
+  (#506 by @kanalia7355).
+- Code: `code.weak-hash` now also scans Rust files, reporting `md5::compute(...)` and the
+  RustCrypto `Md5` / `Sha1` types (`Md5::new()`, `Md5::digest(...)`, `Sha1::new()`,
+  `Sha1::digest(...)`). `Sha256::digest(...)` stays quiet (#514 by @kanalia7355).
+- Code: `code.unsafe-deserialization` in PHP now also reports a request superglobal wrapped in
+  decoder calls inside `unserialize(...)`, such as `unserialize(base64_decode($_COOKIE[...]))`
+  and nested `gzuncompress(base64_decode(...))`. `json_decode(...)` stays quiet (#519 by @anhnt256).
+- Code: `code.xss-inner-html` now also reports `insertAdjacentHTML(position, html)` when the
+  HTML argument is a variable or interpolated template, like the same value assigned to
+  `innerHTML`. A plain static string and a `DOMPurify.sanitize(...)` value stay quiet, as does
+  `insertAdjacentText(...)` (#510 by @anhnt256).
+- Mobile: `mobile.android-debuggable` now also reads `build.gradle` and `build.gradle.kts`,
+  reporting `debuggable true`, `debuggable = true` and `isDebuggable = true` inside a `release`
+  build type, which ships a debuggable APK. The same line in a `debug` build type stays quiet, and
+  the manifest check is unchanged (#500 by @omarelshamy25x).
+- Code: `code.path-traversal` in Python now also reports a request value inside an
+  `os.path.join(...)` passed to `open(...)`, `send_file(...)` or
+  `send_from_directory(...)`; `os.path.basename(...)` and fixed joins stay quiet (#522 by @anhnt256).
+- Code: `code.command-injection` in Ruby now also reports `IO.popen(...)` and the
+  `Open3` helpers (`capture2`, `capture2e`, `capture3`, `popen2`, `popen3`, `pipeline`)
+  with an interpolated command string; argument-list forms stay quiet (#521 by @anhnt256).
+- Code: `code.command-injection` in Python now also reports `asyncio.create_subprocess_shell(...)`
+  with a dynamic command, like `os.system(...)`; `create_subprocess_exec(...)` and fixed strings
+  stay quiet (#520 by @anhnt256).
+- Skill: step 5 now says to silence a false positive with `safe-anything:ignore` plus the
+  rule id of that finding, so other findings on the same line still show (#496 by @anhnt256).
+- Code: `code.insecure-cookie` now also reports Go `http.Cookie` literals with
+  `Secure: false` or `HttpOnly: false`, and `.Secure = false` / `.HttpOnly = false`
+  assignments. `Secure: true, HttpOnly: true` stays quiet (#515 by @anhnt256).
+- Code: `code.debug-enabled` now also reports `FastAPI(debug=True)` and `Starlette(debug=True)`
+  constructor calls (`debug=False` and calls without `debug` stay quiet) (#517 by @Jackzigen).
+- MCP: `scan` refuses an explicit `null` for `offline` or `include_tests` instead of reading it as
+  `false`, so `offline: null` no longer turns the dependency lookup on. A server started with
+  `mcp --offline` still scans offline whatever the flag says (#392 by @Manoj7ar).
+- Config: `config.docker-root-user` now also reports `USER root` / `USER 0` lines with a trailing
+  `#` comment (e.g. `USER root # for apt`) (#465 by @x7).
+- Config: `config.gha-unpinned-action` now also checks composite actions (`action.yml` /
+  `action.yaml`) via `workflow_or_action`. `actions/*` tag refs and local `./path` actions stay
+  quiet (#419 by @x7).
+- Config: `config.docker-socket-mount` now also reports Compose flow-list short volumes such as
+  `volumes: ["/var/run/docker.sock:/var/run/docker.sock"]`, quoted or not. Other paths and
+  commented-out lines stay quiet (#431 by @x7).
+- Code: `code.insecure-cookie` in Java now also reports Spring `ResponseCookie` builder calls
+  `.httpOnly(false)` and `.secure(false)` alongside `setHttpOnly(false)` and `setSecure(false)`
+  (#468 by @x7).
+- Code: `code.debug-enabled` now also reports type-annotated `DEBUG: bool = True` in Django
+  `settings.py` files (`DEBUG: bool = False` stays quiet) (#467 by @x7).
+- SQL: `code.sql-plaintext-password` now also reports double-quoted `IDENTIFIED BY "..."` passwords
+  in MySQL/MariaDB migrations (#466 by @x7).
+- Code: `code.eval` now also reports Node.js `global.eval(...)` alongside `window.eval(...)` and
+  `globalThis.eval(...)` (#464 by @x7).
+- Code: `code.jwt-none` now matches `"none"` in `algorithms` lists case-insensitively (e.g.
+  `["HS256", "NONE"]`), while other algorithms stay quiet (#463 by @x7).
+- Secrets: `secret.google-api-key` and `secret.google-oauth-secret` now also report keys right
+  after an escaped newline, tab or carriage return in a quoted string, like `"key:\nAIza..."`,
+  keeping the `\n` out of the masked value (#462 by @x7).
+- Secrets: added `secret.azure-storage-key` (critical) to report Azure Storage account keys
+  (`AccountKey=` followed by 88 base64 characters ending in `==`) in connection strings, masking
+  the key in snippets. The public Azurite emulator key, `UseDevelopmentStorage=true`, and
+  shorter values stay quiet (#415 by @x7).
+- Mobile: `mobile.webview-file-access` now also scans `js`, `jsx`, `ts` and `tsx` files for React
+  Native WebView props (`allowFileAccessFromFileURLs={true}`, `allowUniversalAccessFromFileURLs={true}`,
+  and the bare JSX prop). `={false}` and plain variable assignments stay quiet (#436 by @x7).
+- Agent: `agent.bypass-permissions` now also reports Codex CLI's `--sandbox danger-full-access`,
+  `-s danger-full-access`, and `sandbox_mode=danger-full-access` (with or without quotes).
+  `--sandbox workspace-write` stays quiet (#443 by @x7).
+- Code: `code.tls-verify-off` now also reports .NET's `ServerCertificateCustomValidationCallback`
+  set to a callback that returns `true`, and any use of
+  `HttpClientHandler.DangerousAcceptAnyServerCertificateValidator`. A callback that checks the
+  `SslPolicyErrors` stays quiet (#409 by @emreocell).
+- Code: `code.path-traversal` now also reports a request value inside a `path.join(...)` or
+  `path.resolve(...)` that is the first argument of `sendFile`, `readFile` and the others, like
+  `res.sendFile(path.join(__dirname, req.query.name))`. The `root:` option, a join of fixed parts and
+  a value passed through `path.basename()` stay quiet (#412 by @emreocell).
+- Code: `code.unsafe-deserialization` now also reports Python's `dill.load(s)`, `cloudpickle.load(s)`,
+  `jsonpickle.decode` and `pickle.Unpickler(...)`, which run code from the data like `pickle.load`.
+  `dill.dumps`, `jsonpickle.encode` and `json.loads` stay quiet (#433 by @emreocell).
+- Code: `code.weak-hash` now reads the algorithm name in `createHash(...)` and
+  `MessageDigest.getInstance(...)` in any case, and takes `sha-1` too, like `createHash("MD5")`,
+  `createHash("sha-1")` and `MessageDigest.getInstance("md5")`. `createHash("sha256")` and
+  `MessageDigest.getInstance("SHA-256")` stay quiet (#411 by @emreocell).
+- Code: `code.weak-cipher` now also reports Java's `Cipher.getInstance("AES")`, which is
+  `AES/ECB/PKCS5Padding` by default, and Python `cryptography`'s `modes.ECB()`.
+  `Cipher.getInstance("AES/GCM/NoPadding")` and `modes.GCM(iv)` stay quiet (#410 by @emreocell).
+- Config: `config.weak-tls-version` now reports an Apache `SSLProtocol all` that names no version,
+  written plain, as `+all` or quoted, since it turns TLS 1.0 and 1.1 on. `-all +TLSv1.2 +TLSv1.3`,
+  `all -SSLv3 -TLSv1 -TLSv1.1` and a commented-out line stay quiet (#444 by @hemanthexe).
+- Code: `code.path-traversal` now also reads Ruby: `send_file`, `File.read`, `File.open`, `File.delete`,
+  `File.readlines`, `File.binread` and `IO.read` given `params[...]`, alone or interpolated into the
+  path. `File.basename(params[...])` under a fixed directory and fixed paths stay quiet (#485 by @cykaan).
+- Code: `code.path-traversal` now also reads Go: `os.Open`, `os.ReadFile`, `os.Remove` and the other
+  `os` file functions, `ioutil.ReadFile` and `http.ServeFile` given request input, alone, through
+  `filepath.Join` / `path.Join`, or after a fixed prefix. `filepath.Base(...)` and fixed paths stay
+  quiet (#484 by @cykaan).
+- Code: `code.path-traversal` now also reads PHP: `readfile`, `fopen`, `file`, `unlink`,
+  `file_put_contents`, `fpassthru`, `show_source` and `highlight_file` given request input, alone or
+  after a fixed directory, and `file_get_contents` after a fixed directory. `basename(...)` and fixed
+  paths stay quiet (#483 by @cykaan).
+- Code: `code.xss-reflected` now also reads Python: Django's `HttpResponse` and Flask's `make_response`
+  or `Response` with request input joined to a literal with `+` or put in an f-string. A value passed
+  through `escape(...)` stays quiet (#482 by @cykaan).
+- Code: `code.xss-reflected` now also reads Go: request input (`r.URL.Query().Get`, `r.FormValue`,
+  `r.PostFormValue`) written to the response with `fmt.Fprintf(w, ...)`, `io.WriteString(w, ...)` or
+  `w.Write([]byte(...))`. `html.EscapeString(...)` and a write to `os.Stderr` stay quiet (#481 by @cykaan).
+- Code: `code.xss-reflected` now also reads PHP request input joined into an `echo` or `print` with
+  `.` (`echo 'Hello, ' . $_GET['name']`) or interpolated into the double-quoted string it prints
+  (`echo "Results for $_GET[q]"`). A value passed through `htmlspecialchars` and a concatenation that
+  is not printed stay quiet (#480 by @cykaan).
+- Code: `code.jwt-none` now also reads jjwt in Java and Kotlin: `parseClaimsJwt`, `parsePlaintextJwt`,
+  `parseUnsecuredClaims` and `parseUnsecuredContent`, which accept a token with no signature.
+  `parseClaimsJws` and `parseSignedClaims` stay quiet (#479 by @cykaan).
+- Code: `code.jwt-none` now also reads Go's golang-jwt: `jwt.UnsafeAllowNoneSignatureType` and
+  `jwt.SigningMethodNone`. A key function that returns the real key stays quiet (#478 by @cykaan).
+- Code: `code.debug-enabled` now also reads PHP: `ini_set('display_errors', ...)` set to `1`, `'On'`,
+  `true`, `'stdout'` or `'stderr'`. `'0'`, a value read from the environment and `log_errors` stay
+  quiet (#477 by @cykaan).
+- Code: `code.weak-cipher` now also reads PHP: `openssl_encrypt` and `openssl_decrypt` with a DES, RC2
+  or RC4 method or any `-ecb` method, like `'des-ede3-cbc'` or `'aes-128-ecb'`. AES-GCM, AES-CBC and a
+  method held in a variable stay quiet. The function name is read in any case, the cipher may be a
+  named `cipher_algo:` argument, and a first argument with commas inside a call or a string is read
+  whole (#476 by @cykaan).
+- Code: `code.weak-cipher` now also reads C#: `DES.Create()`, `TripleDES.Create()`, `RC2.Create()`,
+  their `CryptoServiceProvider` classes, and `CipherMode.ECB`. `Aes.Create()` with `CipherMode.CBC`
+  and `AesGcm` stay quiet (#475 by @cykaan).
+- Code: `code.weak-cipher` now also reads Go: `des.NewCipher`, `des.NewTripleDESCipher` and
+  `rc4.NewCipher`. `aes.NewCipher` stays quiet (#474 by @cykaan).
+- Code: `code.xss-raw-html` now also reports ERB's `<%== @value %>`, which prints the value without
+  escaping just like `raw(@value)`, also as `<%== (@value) %>`. `<%= @value %>` and the same tag
+  written inside an ERB comment (`<%# ... %>`) stay quiet (#473 by @cykaan).
+- Code: `code.open-redirect` now also reads Rails: `redirect_to params[...]` (also
+  `params.fetch(...)` and `params.require(...)`). `allow_other_host: false` (also on a later line of
+  the call, but not in a comment or a string), a route helper like
+  `post_path(params[:id])` and a fixed path stay quiet (#472 by @cykaan).
+- Code: `code.open-redirect` now also reads Java and Kotlin: `response.sendRedirect(request.getParameter(...))`
+  and a Spring view name `"redirect:" + request.getParameter(...)`, also through fields or getters
+  (`this.request`, `ctx.getRequest()`). A fixed path, `request.getContextPath() + "/home"` and the
+  same text inside a Java string or comment stay quiet (#471 by @cykaan).
+- Code: `code.open-redirect` now also reads Go: `http.Redirect(w, r, url, code)` with the url from
+  `r.URL.Query().Get(...)`, `r.FormValue(...)` or `r.PostFormValue(...)`, and Gin's and Echo's
+  `c.Redirect(code, c.Query(...))`. The writer and request may be struct fields (`h.writer`,
+  `h.req`). A fixed path and `r.URL.Path` stay quiet (#470 by @cykaan).
+- Code: `code.open-redirect` now also reads PHP: a `header('Location: ' . $_GET[...])` call, with
+  `$_GET`, `$_POST`, `$_REQUEST` or `$_COOKIE` joined right after `Location:` or interpolated into it.
+  A fixed path and a value after a fixed host stay quiet (#469 by @cykaan).
 - SQL: `code.sql-plaintext-password` now also reports `IDENTIFIED WITH <plugin> BY '...'`, with the plugin
   name quoted or not, like `caching_sha2_password` or `mysql_native_password`. `IDENTIFIED WITH auth_socket`
   and `AS '...'` LDAP names stay quiet (#445 by @jay23606).

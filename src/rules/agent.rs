@@ -55,14 +55,40 @@ pub fn is_agent_file(f: &FileInfo) -> bool {
         || f.under(".claude/skills/")
         || f.under(".claude/hooks/")
         || f.under(".cursor/rules/")
+        || f.under(".cursor/commands/")
         || f.under(".gemini/commands/")
+        // OpenCode reads both the plural and the older singular folder names.
+        || f.under(".opencode/commands/")
+        || f.under(".opencode/command/")
+        || f.under(".opencode/agents/")
+        || f.under(".opencode/agent/")
         // Cline reads `.clinerules` as one file or as a folder of rule files.
         || f.name == ".clinerules"
         || f.under(".clinerules/")
         || f.under(".windsurf/rules/")
+        || f.under(".windsurf/workflows/")
         || (f.under(".github/instructions/") && f.name.ends_with(".instructions.md"))
         || (f.under(".github/prompts/") && f.name.ends_with(".prompt.md"))
+        || (f.under(".github/agents/") && f.name.ends_with(".agent.md"))
+        || (f.under(".github/chatmodes/") && f.name.ends_with(".chatmode.md"))
         || f.under(".roo/rules/")
+        || f.under(".roo/commands/")
+        || {
+            let rooted = f.rooted();
+            let mut parts = rooted.split('/');
+            let mut prev = parts.next();
+            let mut curr = parts.next();
+            parts.any(|next| {
+                let matched = prev == Some(".roo")
+                    && curr
+                        .and_then(|c| c.strip_prefix("rules-"))
+                        .is_some_and(|m| !m.is_empty())
+                    && !next.is_empty();
+                prev = curr;
+                curr = Some(next);
+                matched
+            })
+        }
         || f.under(".kiro/steering/")
         || f.under(".agents/skills/")
         || f.under(".hermes/skills/")
@@ -255,7 +281,7 @@ pub static RULES: &[Rule] = &[
         "agent.bypass-permissions",
         High,
         is_agent_file,
-        r#""defaultMode"\s*:\s*"bypassPermissions"|--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|sandbox_mode\s*=\s*"danger-full-access"|--yolo\b|--allow-all-tools\b|--dangerously-allow-all\b|--approval-mode(?:\s+|=)yolo\b|--permission-mode(?:\s+|=|\s*\\?["']\s*,\s*\\?["']|\s*\\["']|\\?["']\s+|\s*\\\s+)\\?["']?bypassPermissions\b"#,
+        r#""defaultMode"\s*:\s*"bypassPermissions"|--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|sandbox_mode\s*=\s*["']?danger-full-access\b|(?:--sandbox|(?:^|[\s`"'])-s)(?:\s+|=)["']?danger-full-access\b|--yolo\b|--allow-all-tools\b|--dangerously-allow-all\b|--approval-mode(?:\s+|=)yolo\b|--permission-mode(?:\s+|=|\s*\\?["']\s*,\s*\\?["']|\s*\\["']|\\?["']\s+|\s*\\\s+)\\?["']?bypassPermissions\b"#,
         None,
         "The agent is set to run every action without asking, so one bad instruction can do anything on this machine.",
         "Use the default or an accept-edits mode and allow specific commands instead of skipping all approvals."
@@ -311,11 +337,13 @@ pub static RULES: &[Rule] = &[
         "Instruction text tells the agent to override its rules or hide actions from the user (prompt injection).",
         "Remove the text, and do not install skills or rules from sources you have not read."
     ),
+    // Home paths take `/` or, for Windows, `%USERPROFILE%\`, `$env:USERPROFILE\` or `~\`, with
+    // `\` also allowed between the folders that follow.
     rule!(
         "agent.sensitive-file-access",
         High,
         is_agent_file,
-        r"(?:~|\$HOME|\$\{HOME\})/\.(?:ssh|config/gh/hosts\.yml|config/gcloud/application_default_credentials\.json|npmrc|pypirc|docker/config\.json|kube/config|vault-token|terraform\.d/credentials\.tfrc\.json|pgpass|cargo/credentials(?:\.toml)?)\b|\bid_(?:rsa|ed25519|ecdsa)\b|\.aws/credentials|\.netrc\b|\.git-credentials|/etc/shadow|\bLogin Data\b|security\s+find-(?:generic|internet)-password",
+        r"(?:(?:/root|/home/[\w.-]+|/Users/[\w.-]+)/|[A-Za-z]:\\Users\\[\w.-]+\\|(?:~|\$HOME|\$\{HOME\})/|(?:~|(?i:%USERPROFILE%|\$env:USERPROFILE))\\)\.(?:ssh|config[/\\]gh[/\\]hosts\.yml|config[/\\]gcloud[/\\]application_default_credentials\.json|npmrc|pypirc|docker[/\\]config\.json|kube[/\\]config|vault-token|terraform\.d[/\\]credentials\.tfrc\.json|pgpass|cargo[/\\]credentials(?:\.toml)?|gnupg|azure[/\\](?:msal_token_cache|accessTokens)\.json)\b|\bid_(?:rsa|ed25519|ecdsa)\b|\.aws[/\\]credentials|\.netrc\b|\.git-credentials|/etc/shadow|\bLogin Data\b|security\s+find-(?:generic|internet)-password",
         None,
         "Agent instructions read credential files such as SSH keys or cloud credentials.",
         "Remove the step; an agent never needs your private keys or credential stores."

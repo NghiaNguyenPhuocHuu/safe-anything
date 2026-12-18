@@ -368,8 +368,13 @@ fn yaml(f: &FileInfo) -> bool {
 fn terraform(f: &FileInfo) -> bool {
     f.ext_in(&["tf", "hcl"])
 }
+/// The official nginx image fills in `templates/*.conf.template` and writes `conf.d/*.conf` at start.
 fn server_conf(f: &FileInfo) -> bool {
-    f.ext == "conf" || f.name == "nginx.conf" || f.name == "httpd.conf" || f.name == ".htaccess"
+    f.ext == "conf"
+        || f.name == "nginx.conf"
+        || f.name == "httpd.conf"
+        || f.name == ".htaccess"
+        || f.name.ends_with(".conf.template")
 }
 
 macro_rules! rule {
@@ -392,7 +397,7 @@ pub static RULES: &[Rule] = &[
         "config.remote-script",
         Medium,
         shell_or_workflow,
-        r#"\b(?i:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b(?:[^|\n]|\\\r?\n)*?(?:https?://|\$\{?\w)(?:[^|\n]|\\\r?\n)*\|(?:\s|\\\r?\n|#[^\n]*)*(?:sudo\s+(?:(?:-[AbBEeHiKklnPSsVv]*[ugCDhprtTU]|--(?:user|group|chdir|host|prompt|role|type|other-user|close-from|command-timeout))\s+(?:"[^"\n]*"|'[^'\n]*'|[\w.$/~][\w.${}/~-]*)\s+|-[AbBEeHiKklnPSsVv]*[ugCDhprtTU](?:"[^"\n]*"|'[^'\n]*'|[^\s;|&`<>()"']+)\s+|-[AbBEeHiKklnPSsVv]+\s+|--[\w-]+=\S*\s+|--(?:preserve-env|login|shell|non-interactive|background|stdin|set-home|preserve-groups|askpass|bell|reset-timestamp|remove-timestamp)\s+)*(?:--\s+)?)?(?:[\w.$~]*/)*(?:env\s+)?(?:sh|bash|zsh|python3?|(?i:iex|invoke-expression))\b|\b(?:ba|z|da|k)?sh\s+(?:[-+]o\s+[\w-]+\s+|-[A-Za-z]+\s+)*?-[A-Za-z]*c[A-Za-z]*\s+\\?["']?(?:\$\(|`)\s*(?:curl|wget)\b(?:[^()`\n]|\([^()`\n]*\))*?(?:https?://|\$\{?\w)|(?:(?m:^)|[ \t;&|])(?:\.|source|sh|bash|zsh)\s+<\(\s*(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b[^)\n]*(?:https?://|\$\{?\w)|(?i:\b(?:iex|invoke-expression)\s*\(\s*\(*\s*(?:irm|iwr|invoke-restmethod|invoke-webrequest)\b[^)\n]*(?:https?://|\$\{?\w))|(?i:\b(?:iex|invoke-expression)\s*\(\s*\(*[^\n]{0,120}?downloadstring\s*\()"#,
+        r#"\b(?i:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b(?:[^|\n]|\\\r?\n)*?(?:https?://|\$\{?\w)(?:[^|\n]|\\\r?\n)*\|(?:\s|\\\r?\n|#[^\n]*)*(?:sudo\s+(?:(?:-[AbBEeHiKklnPSsVv]*[ugCDhprtTU]|--(?:user|group|chdir|host|prompt|role|type|other-user|close-from|command-timeout))\s+(?:"[^"\n]*"|'[^'\n]*'|[\w.$/~][\w.${}/~-]*)\s+|-[AbBEeHiKklnPSsVv]*[ugCDhprtTU](?:"[^"\n]*"|'[^'\n]*'|[^\s;|&`<>()"']+)\s+|-[AbBEeHiKklnPSsVv]+\s+|--[\w-]+=\S*\s+|--(?:preserve-env|login|shell|non-interactive|background|stdin|set-home|preserve-groups|askpass|bell|reset-timestamp|remove-timestamp)\s+)*(?:--\s+)?)?(?:[\w.$~]*/)*(?:env\s+)?(?:sh|bash|zsh|dash|ksh|python3?|node|(?i:iex|invoke-expression))\b|(?:\b(?:ba|z|da|k)?sh\s+(?:[-+]o\s+[\w-]+\s+|-[A-Za-z]+\s+)*?-[A-Za-z]*c[A-Za-z]*|\beval)\s+\\?["']?(?:\$\(|`)\s*(?:curl|wget)\b(?:[^()`\n]|\([^()`\n]*\))*?(?:https?://|\$\{?\w)|(?:(?m:^)|[ \t;&|])(?:\.|source|sh|bash|zsh)\s+<\(\s*(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b[^)\n]*(?:https?://|\$\{?\w)|(?i:\b(?:iex|invoke-expression)\s*\(\s*\(*\s*(?:irm|iwr|invoke-restmethod|invoke-webrequest)\b[^)\n]*(?:https?://|\$\{?\w))|(?i:\b(?:iex|invoke-expression)\s*\(\s*\(*[^\n]{0,120}?downloadstring\s*\()"#,
         None,
         "A script is downloaded and piped straight into a shell, with no pinning or checksum.",
         "Download to a file, verify a pinned checksum or signature, then run it; or use a package manager."
@@ -421,7 +426,10 @@ pub static RULES: &[Rule] = &[
         "config.docker-add-url",
         Low,
         dockerfile,
-        r"(?mi)^ADD\s+(?:--\S+\s+)*https?://",
+        // JSON form: a URL in any source operand counts, not just the first;
+        // the final operand is the destination, so a URL there does not.
+        // The match starts at ADD, so a --checksum= flag stays in `unless` scope.
+        r##"(?mi)^ADD\s+(?:--\S+\s+)*(?:https?://|\[\s*(?:(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s,\]]+)\s*,\s*)*(?:"https?://(?:[^"\\\n]|\\.)*"|'https?://(?:[^'\\\n]|\\.)*'|https?://[^\s,\]]+)\s*,\s*["']?[^\s,\]])"##,
         Some(r"(?i)\s--checksum="),
         "ADD downloads a remote file at build time without checking it.",
         "Use ADD --checksum=sha256:..., download with curl and verify a checksum, or COPY a vendored file."
@@ -430,7 +438,7 @@ pub static RULES: &[Rule] = &[
         "config.docker-root-user",
         Medium,
         dockerfile,
-        r"(?mi)^USER[ \t]+(?:root|0)(?::\S*)?[ \t]*\r?$",
+        r"(?mi)^[ \t]*USER[ \t]+(?:root|0)(?::[^#\s]*)?(?:[ \t]+#[^\r\n]*|[ \t]*)\r?$",
         None,
         "The container runs as root, so a break-out starts with full privileges.",
         "Create an unprivileged user and switch to it with USER."
@@ -456,11 +464,14 @@ pub static RULES: &[Rule] = &[
     rule!(
         "config.gha-unpinned-action",
         Medium,
-        workflow,
-        r#"(?m)^[ \t]*(?:-[ \t]+)?["']?uses["']?[ \t]*:[ \t]*["']?[\w.\-]+/[\w./\-]+@(?:main|master|dev|develop|HEAD|latest)(?:["'\s]|$)"#,
+        workflow_or_action,
+        // A `docker://` image is pinned by its tag or digest, not by an `@ref`:
+        // no tag (a registry port, `host:5000/app`, is not a tag) or `:latest`
+        // moves, a version tag or `@sha256:` digest does not.
+        r#"(?m)^[ \t]*(?:-[ \t]+)?["']?uses["']?[ \t]*:[ \t]*["']?(?:[\w.\-]+/[\w./\-]+@(?:main|master|dev|develop|HEAD|latest)|docker://(?:[\w.\-]+(?::\d+)?/)?[\w.\-]+(?:/[\w.\-]+)*(?::latest)?)(?:["'\s,}\]]|$)"#,
         None,
-        "A third-party action runs from a moving branch, so any push to it runs in your CI with your secrets.",
-        "Pin the action to a full commit SHA."
+        "A third-party action runs from a moving branch or an unpinned container image, so any push to it runs in your CI with your secrets.",
+        "Pin the action to a full commit SHA, or the image to a version tag or digest."
     ),
     rule!(
         "config.gha-script-injection",
@@ -476,7 +487,10 @@ pub static RULES: &[Rule] = &[
         "config.privileged-container",
         High,
         yaml,
-        r#"(?m)(?:^[ \t]*(?:-[ \t]+)?|[{,][ \t]*)["']?(?:privileged|allowPrivilegeEscalation)["']?[ \t]*:[ \t]*(?:(?i:true)\b|"(?i:true)"|'(?i:true)')"#,
+        // Also a GitHub Actions `options: --privileged` (a job or service container), which
+        // is the same `docker run --privileged`. The flag must be a whole word. `keep` only
+        // accepts the `options` group in a workflow.
+        r#"(?m)(?:^[ \t]*(?:-[ \t]+)?|[{,][ \t]*)["']?(?:privileged|allowPrivilegeEscalation)["']?[ \t]*:[ \t]*(?:(?i:true)\b|"(?i:true)"|'(?i:true)')|(?P<options>(?:^[ \t]*(?:-[ \t]+)?|[{,][ \t]*)["']?options["']?[ \t]*:[ \t]*[^\n]*?[\s"']--privileged(?:[\s"'}]|$))"#,
         None,
         "A container runs privileged (or may gain privileges), which gives it near-root access to the host.",
         "Remove privileged and set allowPrivilegeEscalation: false; add only the capabilities you need."
@@ -499,8 +513,9 @@ pub static RULES: &[Rule] = &[
         // (`- /var/run/docker.sock:/var/run/docker.sock:ro`, also with a `${VAR:-default}`), a
         // Compose long volume `source:`, or a Kubernetes `hostPath` `path:`. The container side
         // (`target:`, `mountPath:`) is left out, so each mount is reported once. Docker, containerd
-        // and Podman sockets all hand over the host.
-        r#"(?m)(?:^[ \t]*-[ \t]+["']?(?:(?:/var)?/run/(?:docker\.sock|containerd/containerd\.sock|podman/podman\.sock)|\$\{\w+:?-(?:/var)?/run/(?:docker\.sock|containerd/containerd\.sock|podman/podman\.sock)\})["']?[ \t]*:|(?:^[ \t]*(?:-[ \t]+)?|[{,][ \t]*)["']?(?:source|path)["']?[ \t]*:[ \t]*["']?(?:/var)?/run/(?:docker\.sock|containerd/containerd\.sock|podman/podman\.sock)["']?[ \t]*(?:[,}#]|\r?$))"#,
+        // (also k3s's own), Podman and CRI-O sockets all hand over the host. A flow mapping only
+        // counts before a `#`, so a commented-out `# hostPath: {path: ...}` stays quiet.
+        r#"(?m)(?:(?:^[ \t]*-[ \t]+|^[^#\n]*?[\[,][ \t]*)["']?(?:(?:/var)?/run/(?:docker\.sock|(?:k3s/)?containerd/containerd\.sock|podman/podman\.sock|crio/crio\.sock)|\$\{\w+:?-(?:/var)?/run/(?:docker\.sock|(?:k3s/)?containerd/containerd\.sock|podman/podman\.sock|crio/crio\.sock)\})["']?[ \t]*:|(?:^[ \t]*(?:-[ \t]+)?|^[^#\n]*?[{,][ \t]*)["']?(?:source|path)["']?[ \t]*:[ \t]*["']?(?:/var)?/run/(?:docker\.sock|(?:k3s/)?containerd/containerd\.sock|podman/podman\.sock|crio/crio\.sock)["']?[ \t]*(?:[,}#]|\r?$))"#,
         None,
         "The host's container socket is mounted into a container, which gives it root on the host (read-only does not limit the API).",
         "Remove the socket mount. If a tool needs the API, use a socket proxy that allows only the calls it needs, or rootless mode."
@@ -518,7 +533,7 @@ pub static RULES: &[Rule] = &[
         "config.tf-public-bucket",
         High,
         terraform,
-        r#"\b(?:acl\s*=\s*"public-read(?:-write)?"|container_access_type\s*=\s*"(?:blob|container)")"#,
+        r#"\b(?:acl\s*=\s*"(?:public-read(?:-write)?|authenticated-read)"|container_access_type\s*=\s*"(?:blob|container)"|member\s*=\s*"(?:allUsers|allAuthenticatedUsers)"|members\s*=\s*\[)"#,
         None,
         "A storage bucket is public.",
         "Make it private and serve files through a CDN or signed URLs."
@@ -580,7 +595,7 @@ pub static RULES: &[Rule] = &[
         "config.weak-tls-version",
         Medium,
         server_conf,
-        r#"(?i)(?:ssl_protocols|SSLProtocol)[^;\n]*\b(?:SSLv[23]|TLSv1|TLSv1\.1)(?:\s|;|$|["'])"#,
+        r#"(?i)(?:ssl_protocols|SSL(?:Proxy)?Protocol)[^;\n]*\b(?:SSLv[23]|TLSv1|TLSv1\.1)(?:\s|;|$|["'])|SSL(?:Proxy)?Protocol[^;\n]*\ball(?:\s|$|["'])"#,
         None,
         "Old TLS or SSL versions are enabled; they have known attacks.",
         "Allow only TLSv1.2 and TLSv1.3."
@@ -1310,26 +1325,54 @@ fn standalone_egress_headers(src: &str) -> HashSet<usize> {
     headers
 }
 
-/// Whether the list that opens at `src[open]` holds `cidr` as one of its strings. Strings and
-/// comments are read as HCL reads them, so a commented-out entry does not count.
-fn hcl_list_has(src: &str, open: usize, cidr: &str) -> bool {
+/// Whether the list that opens at `src[open]` holds `want` as a literal element. Strings and
+/// comments are read as HCL reads them, so a commented-out entry does not count, and neither
+/// does a comparison operand: `[for m in var.members : m if m != "allUsers"]` grants nothing.
+/// A string inside a function call or an object is an argument or a value there, not an
+/// element: `[lookup({ allUsers = "user:a@example.com" }, "allUsers", "user:a@example.com")]`
+/// grants the private user the lookup returns. The list also has to be the whole attribute
+/// value: `members = ["allUsers"] == ["allUsers"] ? ["user:a@example.com"] : []` only
+/// compares the list, it does not grant it.
+fn hcl_list_has(src: &str, open: usize, want: &str) -> bool {
     let b = src.as_bytes();
     let mut depth = 0usize;
+    // Parentheses and braces opened inside the list: a literal in there is not an element.
+    let mut nested = 0usize;
+    let mut found = false;
+    let mut prev = 0u8;
     let mut j = open;
     while j < b.len() {
         match b[j] {
-            b'[' => depth += 1,
+            b'[' => {
+                depth += 1;
+                prev = b'[';
+            }
             b']' => {
                 depth -= 1;
                 if depth == 0 {
-                    return false;
+                    return found && hcl_expr_ends_at(src, j + 1);
                 }
+                prev = b']';
+            }
+            b'(' | b'{' => {
+                nested += 1;
+                prev = b[j];
+            }
+            b')' | b'}' => {
+                nested = nested.saturating_sub(1);
+                prev = b[j];
             }
             b'"' => {
                 let end = hcl_string_end(b, j);
-                if b.get(end) == Some(&b'"') && &src[j + 1..end] == cidr {
-                    return true;
+                if b.get(end) == Some(&b'"')
+                    && &src[j + 1..end] == want
+                    && nested == 0
+                    && matches!(prev, b'[' | b',')
+                    && matches!(hcl_next_sig(src, end + 1), Some(b',' | b']'))
+                {
+                    found = true;
                 }
+                prev = b'"';
                 j = end;
             }
             b'#' => j = src[j..].find('\n').map_or(b.len(), |n| j + n),
@@ -1339,11 +1382,32 @@ fn hcl_list_has(src: &str, open: usize, cidr: &str) -> bool {
             b'/' if b.get(j + 1) == Some(&b'*') => {
                 j = src[j + 2..].find("*/").map_or(b.len(), |n| j + 2 + n + 1)
             }
+            c if !c.is_ascii_whitespace() => prev = c,
             _ => {}
         }
         j += 1;
     }
     false
+}
+
+/// The first byte at or after `from` that is neither whitespace nor part of a comment.
+fn hcl_next_sig(src: &str, from: usize) -> Option<u8> {
+    let b = src.as_bytes();
+    let mut j = from;
+    while j < b.len() {
+        match b[j] {
+            c if c.is_ascii_whitespace() => j += 1,
+            b'#' => j = src[j..].find('\n').map_or(b.len(), |n| j + n),
+            b'/' if b.get(j + 1) == Some(&b'/') => {
+                j = src[j..].find('\n').map_or(b.len(), |n| j + n)
+            }
+            b'/' if b.get(j + 1) == Some(&b'*') => {
+                j = src[j + 2..].find("*/").map_or(b.len(), |n| j + 2 + n + 2)
+            }
+            c => return Some(c),
+        }
+    }
+    None
 }
 
 /// Whether the string that opens at `src[open]` is exactly `want`. The string is read as
@@ -1364,7 +1428,16 @@ fn hcl_string_ends_expr(src: &str, open: usize) -> bool {
     if b.get(end) != Some(&b'"') {
         return false;
     }
-    let mut j = end + 1;
+    hcl_expr_ends_at(src, end + 1)
+}
+
+/// Whether the expression that ends just before `from` is the whole attribute value: only
+/// spaces, a block comment, and then the end of the line, the closing brace of the block, a
+/// line comment, or the end of the file may follow. An operator (`==`, `?`, ...) means the
+/// value is only an operand of a larger expression.
+fn hcl_expr_ends_at(src: &str, from: usize) -> bool {
+    let b = src.as_bytes();
+    let mut j = from;
     while j < b.len() {
         match b[j] {
             b' ' | b'\t' | b'\r' => j += 1,
@@ -1432,6 +1505,16 @@ fn is_vpc_ingress_rule(header: &str) -> bool {
     let header = hcl_header_without_comments(header);
     let mut words = header.split_whitespace().map(|w| w.trim_matches('"'));
     words.next() == Some("resource") && words.next() == Some("aws_vpc_security_group_ingress_rule")
+}
+
+fn is_gcs_bucket_iam(header: &str) -> bool {
+    let header = hcl_header_without_comments(header);
+    let mut words = header.split_whitespace().map(|w| w.trim_matches('"'));
+    words.next() == Some("resource")
+        && matches!(
+            words.next(),
+            Some("google_storage_bucket_iam_member" | "google_storage_bucket_iam_binding")
+        )
 }
 
 fn is_public_access_block(header: &str) -> bool {
@@ -1502,9 +1585,13 @@ pub fn keep(file: &FileInfo, text: &Text, f: &Finding, hcl: &mut HclWalk) -> boo
                 .facts
                 .layout
                 .get_or_insert_with(|| workflow_layout(text));
-            // Not `command: "echo {privileged: true}"`, which only holds the text.
-            rule.find_iter(code)
-                .any(|m| !layout.in_quotes(start + m.start()))
+            // Not `command: "echo {privileged: true}"`, which only holds the text. The
+            // `options:` form is a GitHub Actions container, so other YAML files stay quiet.
+            rule.captures_iter(code).any(|caps| {
+                let options_ok = caps.name("options").is_none() || workflow(file);
+                let m = caps.get(0).expect("group 0 always matches");
+                options_ok && !layout.in_quotes(start + m.start())
+            })
         }
         "config.tf-open-ingress" => {
             let line = text.line(f.line);
@@ -1547,9 +1634,31 @@ pub fn keep(file: &FileInfo, text: &Text, f: &Finding, hcl: &mut HclWalk) -> boo
         "config.tf-public-bucket" => {
             let line = text.line(f.line);
             let start = text.line_start(f.line);
-            PUBLIC_ACL
-                .find_iter(line)
-                .any(|m| hcl.in_code(text.src, start + m.start()))
+            PUBLIC_ACL.find_iter(line).any(|m| {
+                let at = start + m.start();
+                if m.as_str().starts_with("member") {
+                    // A GCS bucket is opened to everyone through IAM, but the
+                    // same member on another resource (a public Cloud Run
+                    // invoker, say) is not a public bucket. `block_at` also
+                    // keeps a commented-out or quoted line quiet.
+                    let in_bucket_iam = hcl.block_at(text.src, at).is_some_and(is_gcs_bucket_iam);
+                    if !in_bucket_iam {
+                        return false;
+                    }
+                    if m.as_str().starts_with("members") {
+                        let open = start + m.end() - 1;
+                        hcl_list_has(text.src, open, "allUsers")
+                            || hcl_list_has(text.src, open, "allAuthenticatedUsers")
+                    } else {
+                        // Not `member = "allUsers" == var.member ? ... : ...`,
+                        // where the quoted value is only compared, not granted.
+                        let open = at + m.as_str().find('"').unwrap_or(0);
+                        hcl_string_ends_expr(text.src, open)
+                    }
+                } else {
+                    hcl.in_code(text.src, at)
+                }
+            })
         }
         // A `#` comment (whole-line or trailing) in a shell script, PowerShell script, Dockerfile,
         // Makefile or workflow does not run; in a workflow, only a `run:` or `script:` step (or a
@@ -1597,12 +1706,13 @@ fn old_tls_on(line: &str) -> bool {
         .find("ssl_protocols")
         .into_iter()
         .chain(lower.find("sslprotocol"))
+        .chain(lower.find("sslproxyprotocol"))
         .min();
     if directive.is_some_and(|at| lower[..at].contains('#')) {
         return false;
     }
     let mut words = lower.split_whitespace();
-    if words.next() != Some("sslprotocol") {
+    if !matches!(words.next(), Some("sslprotocol" | "sslproxyprotocol")) {
         return true;
     }
     if lower.trim_end().ends_with('\\') || lower.contains("${") {
@@ -1675,6 +1785,10 @@ mod tests {
             ("SSLProtocol -all +TLSv1.2 +TLSv1.3", false),
             ("SSLProtocol all -SSLv3", true),
             ("SSLProtocol all -SSLv3 -TLSv1", true),
+            ("SSLProxyProtocol all -SSLv3", true),
+            ("SSLProxyProtocol -all +TLSv1.2 +TLSv1.3", false),
+            ("  sslproxyprotocol ALL -sslv3 -tlsv1 -tlsv1.1", false),
+            ("SSLProxyProtocol TLSv1.2 TLSv1", true),
             ("SSLProtocol -all +TLSv1.1 +TLSv1.2", true),
             // A plain name replaces the set so far, as mod_ssl does: only TLSv1.2 is on.
             ("SSLProtocol TLSv1 TLSv1.2", false),
@@ -1945,6 +2059,26 @@ mod tests {
     }
 
     #[test]
+    fn server_conf_names() {
+        for (name, want) in [
+            ("default.conf", true),
+            ("nginx.conf", true),
+            ("httpd.conf", true),
+            (".htaccess", true),
+            ("templates/default.conf.template", true),
+            ("default.conf.template", true),
+            ("Default.Conf.Template", true),
+            ("email.html.template", false),
+            ("default.template", false),
+            ("default.conf.template.bak", false),
+            ("default.conf.tmpl", false),
+            ("conf.template", false),
+        ] {
+            assert_eq!(server_conf(&FileInfo::new(name)), want, "{name}");
+        }
+    }
+
+    #[test]
     fn dockerfile_names() {
         for (name, want) in [
             ("Dockerfile", true),
@@ -1972,8 +2106,30 @@ mod tests {
             ("x = [ /* \"0.0.0.0/0\" */ ]", false),
             (r#"x = ["0.0.0.0/0x", "${var.a}/0"]"#, false),
             (r#"x = [["0.0.0.0/0"]]"#, true),
+            (r#"x = [ "0.0.0.0/0" /* open */ ]"#, true),
+            (
+                r#"x = [for m in var.members : m if m != "0.0.0.0/0" && m != "allUsers"]"#,
+                false,
+            ),
+            (
+                r#"x = ["0.0.0.0/0" == var.cidr ? "10.0.0.0/8" : var.cidr]"#,
+                false,
+            ),
             (r#"x = ["a"] y = ["0.0.0.0/0"]"#, false),
             (r#"x = ["unclosed"#, false),
+            // A function argument or an object value is not a list element.
+            (
+                r#"x = [lookup({ open = "10.0.0.0/8" }, "0.0.0.0/0", "10.0.0.0/8")]"#,
+                false,
+            ),
+            (r#"x = [{ cidrs = ["0.0.0.0/0"] }]"#, false),
+            // The list has to be the whole attribute value, not a comparison operand.
+            (
+                r#"x = ["0.0.0.0/0"] == ["0.0.0.0/0"] ? ["10.0.0.0/8"] : ["10.0.0.0/8"]"#,
+                false,
+            ),
+            (r#"x = ["0.0.0.0/0"] # open"#, true),
+            ("x = [\"0.0.0.0/0\"] }", true),
         ] {
             let open = src.find('[').unwrap();
             assert_eq!(hcl_list_has(src, open, "0.0.0.0/0"), want, "{src}");
@@ -2153,6 +2309,7 @@ mod tests {
         for (line, on) in [
             ("# ssl_protocols TLSv1 TLSv1.1;", false),
             ("  #SSLProtocol all -SSLv3", false),
+            ("  #SSLProxyProtocol all -SSLv3", false),
             ("ssl_protocols TLSv1 TLSv1.1;", true),
             ("SSLProtocol all -SSLv3", true),
             ("server { ssl_protocols TLSv1; }", true),
@@ -2190,6 +2347,9 @@ mod tests {
             "curl -fsSL https://example.com/i.sh | /bin/bash",
             "curl -fsSL https://example.com/i.sh | /usr/bin/env bash",
             "curl -fsSL https://example.com/i.sh | env sh",
+            "curl -fsSL https://example.com/install.sh | dash",
+            "wget -qO- https://example.com/install.sh | ksh",
+            "curl -fsSL https://example.com/install.js | node",
             "curl -fsSL https://example.com/i.sh | sudo /bin/bash",
             "bash <(curl -fsSL https://example.com/i.sh)",
             "source <(curl -fsSL https://example.com/e.sh)",
@@ -2199,6 +2359,8 @@ mod tests {
             "iex ((New-Object System.Net.WebClient).DownloadString('https://example.com/i.ps1'))",
             "zsh <(curl -fsSL https://example.com/i.sh)",
             "bash <(curl -fsSL \"$URL\")",
+            "eval \"$(curl -fsSL https://example.com/install.sh)\"",
+            "eval \"$(wget -qO- https://example.com/install.sh)\"",
             "curl -fsSL https://example.com/i.sh | sudo -u root /bin/bash",
             "IEX (IWR $env:URL)",
             "iex (irm $url)",
@@ -2214,10 +2376,12 @@ mod tests {
             "curl -fsSL https://example.com/a | /usr/bin/tee a.txt",
             "curl -fsSL https://example.com/a | /bin/cat",
             "curl -fsSL https://example.com/a | env > env.txt",
+            "curl -fsSL https://example.com/a | dashboard-cli",
             "iex (Get-Content ./setup.ps1 -Raw)",
             "irm https://example.com/i.ps1 -OutFile i.ps1",
             "./run.sh <(curl -s https://example.com/a)",
             "diff a.sh <(curl -s https://example.com/a.sh)",
+            "eval \"$(ssh-agent -s)\"",
         ] {
             assert!(!REMOTE_SCRIPT.is_match(quiet), "{quiet}");
         }
@@ -2265,8 +2429,10 @@ mod tests {
                     "curl -fsSL https://x.io/i.sh | sh -s -- \"$#\" # install\n",
                     "sh -c \"$(curl -fsSL https://x.io/i.sh)\" # install\n",
                     "echo it\\'s fine; curl -fsSL https://x.io/i.sh | sh\n",
+                    "# eval \"$(curl https://x.io/i.sh)\"\n",
+                    "eval \"$(curl https://x.io/i.sh)\"\n",
                 ),
-                vec![4, 8, 9, 10, 11, 12, 13, 15, 17, 20, 21, 22, 25, 26, 27],
+                vec![4, 8, 9, 10, 11, 12, 13, 15, 17, 20, 21, 22, 25, 26, 27, 29],
             ),
             (
                 "i.ps1",

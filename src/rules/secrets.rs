@@ -296,7 +296,8 @@ pub fn plausible(id: &str, value: Option<&str>, after: &str) -> bool {
         | "secret.sendgrid-key"
         | "secret.vault-token"
         | "secret.heroku-key"
-        | "secret.flyio-token" => {
+        | "secret.flyio-token"
+        | "secret.telegram-bot-token" => {
             !after.starts_with(|c: char| c.is_ascii_alphanumeric() || "_-".contains(c))
         }
         "secret.github-token" => {
@@ -411,7 +412,7 @@ pub static RULES: &[Rule] = &[
     secret!(
         "secret.gitlab-token",
         Critical,
-        r"\b(?:gl(?:pat|dt|rt)-[0-9a-zA-Z_\-]{20,}(?:\.[0-9a-z]{2}\.[0-9a-z]{9})?|glptt-[0-9a-f]{40}\b)",
+        r"(?:\\[nrt]|\b)(gl(?:pat|dt|rt)-[0-9a-zA-Z_\-]{20,}(?:\.[0-9a-z]{2}\.[0-9a-z]{9})?|glptt-[0-9a-f]{40}\b)",
         "A GitLab token is written in the file."
     ),
     secret!(
@@ -445,7 +446,7 @@ pub static RULES: &[Rule] = &[
     secret!(
         "secret.shopify-token",
         Critical,
-        r"\bshp(?:at|ca|pa|ss)_[a-fA-F0-9]{32}\b",
+        r"(?:\\[nrt]|\b)(shp(?:at|ca|pa|ss)_[a-fA-F0-9]{32})\b",
         "A Shopify access token is written in the file."
     ),
     secret!(
@@ -469,7 +470,7 @@ pub static RULES: &[Rule] = &[
     secret!(
         "secret.pypi-token",
         Critical,
-        r"\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_\-]{50,}",
+        r"(?:\\[nrt]|\b)(pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_\-]{50,})",
         "A PyPI upload token is written in the file."
     ),
     secret!(
@@ -523,13 +524,13 @@ pub static RULES: &[Rule] = &[
     secret!(
         "secret.google-api-key",
         High,
-        r"\bAIza[0-9A-Za-z_\-]{35}",
+        r"(?:\\[nrt]|\b)(AIza[0-9A-Za-z_\-]{35})",
         "A Google API key is written in the file."
     ),
     secret!(
         "secret.google-oauth-secret",
         High,
-        r"\bGOCSPX-[A-Za-z0-9_\-]{28}(?:[^A-Za-z0-9_\-]|\z)",
+        r"(?:\\[nrt]|\b)(GOCSPX-[A-Za-z0-9_\-]{28})(?:[^A-Za-z0-9_\-]|\z)",
         "A Google OAuth client secret is written in the file."
     ),
     secret!(
@@ -553,7 +554,7 @@ pub static RULES: &[Rule] = &[
     secret!(
         "secret.telegram-bot-token",
         High,
-        r"\b([0-9]{8,10}:[A-Za-z0-9_\-]{35})(?:[^A-Za-z0-9_\-]|\z)",
+        r"(?:\\[nrt]|\b)([0-9]{8,10}:[A-Za-z0-9_\-]{35})",
         "A Telegram bot token is written in the file."
     ),
     secret!(
@@ -577,13 +578,23 @@ pub static RULES: &[Rule] = &[
     secret!(
         "secret.databricks-token",
         Critical,
-        r"\bdapi[0-9a-f]{32}(?:-\d)?\b",
+        r"(?:\\[nrt]|\b)(dapi[0-9a-f]{32}(?:-\d)?)\b",
         "A Databricks personal access token is written in the file."
     ),
+    Rule {
+        id: "secret.azure-storage-key",
+        family: Family::Secret,
+        severity: Severity::Critical,
+        files: any_text,
+        pattern: r#"\bAccountKey=([A-Za-z0-9+/]{86}==)(?:[;\s"'`]|$)"#,
+        unless: Some(r"\bAccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUz"),
+        message: "An Azure Storage account key is written in the file.",
+        fix: ROTATE,
+    },
     secret!(
         "secret.twilio-api-key",
         Critical,
-        r"\bSK[0-9a-f]{32}\b",
+        r"(?:\\[nrt]|\b)(SK[0-9a-f]{32})\b",
         "A Twilio API key is written in the file."
     ),
     secret!(
@@ -601,7 +612,7 @@ pub static RULES: &[Rule] = &[
     secret!(
         "secret.postman-api-key",
         Critical,
-        r"\bPMAK-[0-9a-fA-F]{24}-[0-9a-fA-F]{34}\b",
+        r"(?:\\[nrt]|\b)(PMAK-[0-9a-fA-F]{24}-[0-9a-fA-F]{34})\b",
         "A Postman API key is written in the file."
     ),
     secret!(
@@ -637,7 +648,7 @@ pub static RULES: &[Rule] = &[
     secret!(
         "secret.doppler-token",
         Critical,
-        r"\bdp\.pt\.[A-Za-z0-9]{43}\b",
+        r"(?:\\[nrt]|\b)(dp\.pt\.[A-Za-z0-9]{43})\b",
         "A Doppler personal token is written in the file."
     ),
     secret!(
@@ -656,12 +667,15 @@ pub static RULES: &[Rule] = &[
         // A PEM file has real line breaks, maybe behind a prefix (`  `, `# `, `// `, ` * `) and
         // after header lines (`Proc-Type:`, PGP armor, a blank line). A JSON string (a Google
         // service-account key) has `\n` or `\r\n` escapes instead; there the whole body is on the
-        // line, so all of it is captured for redaction.
+        // line, so all of it is captured for redaction. A PuTTY key (.ppk) has a header line, a few
+        // `Name: value` and base64 lines, then `Private-Lines:` and the base64 of the private part.
         pattern: concat!(
-            r"-----BEGIN (?:(?:RSA|EC|DSA|OPENSSH|PGP|ENCRYPTED) )?PRIVATE KEY(?: BLOCK)?-----[ \t]*(?:",
+            r"(?:-----BEGIN (?:(?:RSA|EC|DSA|OPENSSH|PGP|ENCRYPTED) )?PRIVATE KEY(?: BLOCK)?-----[ \t]*(?:",
             r"(?:\r?\n[ \t#*/>;]*(?:[A-Za-z][A-Za-z-]*:[^\r\n]*)?){1,8}?([A-Za-z0-9+/=]{20,})",
             r#"|(?:(?:\\r)?\\n(?:[A-Za-z][A-Za-z-]*:[^\\"\r\n]*)?){1,8}?"#,
             r"((?:[A-Za-z0-9+/=]|\\/){20,}(?:(?:\\[rn])+(?:[A-Za-z0-9+/=]|\\/)+)*))",
+            r"|PuTTY-User-Key-File-[23]:[^\r\n]*(?:\r?\n[^\r\n]*){0,24}?\r?\nPrivate-Lines:[^\r\n]*\r?\n",
+            r"([A-Za-z0-9+/=]{20,}))",
         ),
         unless: None,
         message: "A private key is stored in the repository.",
@@ -1407,6 +1421,84 @@ mod tests {
                 .concat(),
                 ["gh", "p_", "short123"].concat(),
                 "_",
+            ),
+            (
+                "secret.gitlab-token",
+                [
+                    "gl",
+                    "pat-",
+                    &concat!("Q7mZ2xK9", "pL4vR8tN3wB6").repeat(2)[..20],
+                ]
+                .concat(),
+                ["gl", "pat-", "short"].concat(),
+                // A GitLab token body has no fixed length, so it has no too-long form to reject.
+                "",
+            ),
+            (
+                "secret.shopify-token",
+                ["sh", "pat_", &"a3f91c07d5e284b6".repeat(2)].concat(),
+                ["sh", "pat_", "123"].concat(),
+                "a",
+            ),
+            (
+                "secret.pypi-token",
+                [
+                    "py",
+                    "pi-",
+                    "AgEIcHlw",
+                    "aS5vcmc",
+                    &concat!("Q7mZ2xK9", "pL4vR8tN3wB6yH1cF5jD0sG").repeat(2)[..50],
+                ]
+                .concat(),
+                ["py", "pi-", "simple"].concat(),
+                // A PyPI token body has no fixed length, so it has no too-long form to reject.
+                "",
+            ),
+            (
+                "secret.twilio-api-key",
+                ["S", "K", &"a3f91c07d5e284b6".repeat(2)].concat(),
+                ["S", "K", "0123abcd"].concat(),
+                "a",
+            ),
+            (
+                "secret.postman-api-key",
+                [
+                    "PM",
+                    "AK-",
+                    &"a3f91c07d5e284b6".repeat(2)[..24],
+                    "-",
+                    &"a3f91c07d5e284b6".repeat(3)[..34],
+                ]
+                .concat(),
+                ["PM", "AK-", "0123abcd"].concat(),
+                "a",
+            ),
+            (
+                "secret.doppler-token",
+                [
+                    "dp",
+                    ".pt.",
+                    &concat!("Q7mZ2xK9", "pL4vR8tN3wB6yH1cF5jD0sG").repeat(2)[..43],
+                ]
+                .concat(),
+                ["dp", ".pt.", "short123"].concat(),
+                "a",
+            ),
+            (
+                "secret.databricks-token",
+                ["da", "pi", &"a3f91c07d5e284b6".repeat(2)].concat(),
+                ["da", "pi", "123"].concat(),
+                "a",
+            ),
+            (
+                "secret.telegram-bot-token",
+                [
+                    "1234567890:",
+                    &concat!("Q7mZ2xK9", "pL4vR8tN3wB6yH1cF5jD0sG").repeat(2)[..35],
+                ]
+                .concat(),
+                ["1234567890:", "short"].concat(),
+                "a",
             ),
             (
                 "secret.openai-key",

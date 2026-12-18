@@ -111,3 +111,30 @@ resource "google_compute_firewall" "commented" {
   network = "default"
   # source_ranges = ["0.0.0.0/0"]
 }
+resource "aws_s3_bucket_acl" "reports" {
+  acl = "authenticated-read"
+}
+resource "aws_s3_bucket_acl" "private" {
+  acl = "private"
+  # acl = "authenticated-read"
+}
+resource "google_storage_bucket_iam_member" "public" {
+  bucket = google_storage_bucket.site.name
+  role   = "roles/storage.objectViewer"
+  member = "allUsers"
+}
+resource "google_storage_bucket_iam_binding" "readers" {
+  bucket  = google_storage_bucket.site.name
+  role    = "roles/storage.objectViewer"
+  members = ["group:team@example.com", "allAuthenticatedUsers"]
+}
+resource "google_cloud_run_service_iam_member" "invoker" {
+  service = google_cloud_run_service.api.name
+  role    = "roles/run.invoker"
+  member  = "allUsers"
+}
+resource "google_storage_bucket_iam_binding" "filtered" {
+  bucket  = google_storage_bucket.site.name
+  role    = "roles/storage.objectViewer"
+  members = [for m in var.members : m if m != "allUsers" && m != "allAuthenticatedUsers"]
+}
