@@ -219,8 +219,14 @@ struct Layout {
 
 impl Layout {
     fn in_quotes(&self, at: usize) -> bool {
+        self.quote_end(at).is_some()
+    }
+
+    /// Where the quoted value around `at` closes, if `at` is inside one.
+    fn quote_end(&self, at: usize) -> Option<usize> {
         let next = self.quoted.partition_point(|&(_, end)| end <= at);
-        self.quoted.get(next).is_some_and(|&(start, _)| start <= at)
+        let &(start, end) = self.quoted.get(next)?;
+        (start <= at).then_some(end)
     }
 }
 
@@ -1588,7 +1594,6 @@ pub fn keep(file: &FileInfo, text: &Text, f: &Finding, hcl: &mut HclWalk) -> boo
         }
         "config.privileged-container" | "config.k8s-host-access" => {
             let line = text.line(f.line);
-            let code = &line[..yaml_comment_start(line).unwrap_or(line.len())];
             let rule = if f.rule == "config.privileged-container" {
                 &PRIVILEGED
             } else {
@@ -1599,6 +1604,14 @@ pub fn keep(file: &FileInfo, text: &Text, f: &Finding, hcl: &mut HclWalk) -> boo
                 .facts
                 .layout
                 .get_or_insert_with(|| workflow_layout(text));
+            // A line that closes a quoted value from above, whose newline is quoted, has its
+            // comment after the quote.
+            let from = start
+                .checked_sub(1)
+                .and_then(|newline| layout.quote_end(newline))
+                .map_or(0, |end| (end + 1 - start).min(line.len()));
+            let rest = &line[from..];
+            let code = &line[..from + yaml_comment_start(rest).unwrap_or(rest.len())];
             // Not `command: "echo {privileged: true}"`, which only holds the text. The
             // `options:` form is a GitHub Actions container, so other YAML files stay quiet.
             rule.captures_iter(code).any(|caps| {

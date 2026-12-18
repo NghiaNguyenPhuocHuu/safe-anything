@@ -65,3 +65,10 @@ services:
     privileged: true
   apostrophe-comment: {image: busybox, labels: {note: a 'quote}} # {pid: host}
   apostrophe-comment-priv: {image: busybox, labels: {note: a 'quote}} # {privileged: true}
+  closing-comment:
+    image: busybox
+    command: "echo
+" # {pid: host}
+    network_mode: host
+    entrypoint: "sh
+      " # {ipc: host}
