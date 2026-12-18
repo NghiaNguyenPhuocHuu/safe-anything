@@ -1059,7 +1059,11 @@ fn yaml_comment_start(line: &str) -> Option<usize> {
             }
             // A space inside plain text, as in `a 'b`, does not start a new value.
             (None, b' ' | b'\t') => scalar_start |= std::mem::take(&mut property),
-            (None, b'-' | b'[' | b'{' | b',' | b':') => scalar_start = true,
+            (None, b'-' | b'[' | b'{' | b',' | b':') => {
+                scalar_start = true;
+                // `[&x,foo 'bar]`: the anchor's value ended at the `,`.
+                property = false;
+            }
             (None, _) => scalar_start = false,
         }
         i += 1;
@@ -1785,6 +1789,7 @@ mod tests {
             ("a: &x 'b # c' # d", Some(14)),
             ("a: !!str 'b # c' # d", Some(17)),
             ("? 'a # b'", None),
+            ("a: [&x,foo 'bar] # c", Some(17)),
             ("- \"a\": 'x'", None),
             ("", None),
         ] {
