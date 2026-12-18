@@ -1065,7 +1065,7 @@ fn yaml_comment_start(line: &str) -> Option<usize> {
                 let rest = &b[i..];
                 let len = match (rest[0], rest.get(1)) {
                     (b'?', _) => 1,
-                    (_, Some(b'<')) => rest
+                    (b'!', Some(b'<')) => rest
                         .iter()
                         .position(|&c| c == b'>')
                         .map_or(rest.len(), |p| p + 1),
@@ -1821,6 +1821,7 @@ mod tests {
             ("a: &note-id 'b # c' # d", Some(20)),
             ("a: !<tag:yaml.org,2002:str> 'b # c' # d", Some(36)),
             ("a: !e-x 'b # c' # d", Some(16)),
+            ("a: &<x b # c > d", Some(9)),
             ("- \"a\": 'x'", None),
             ("", None),
         ] {
