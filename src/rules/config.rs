@@ -436,8 +436,9 @@ pub static RULES: &[Rule] = &[
         dockerfile,
         // JSON form: a URL in any source operand counts, not just the first;
         // the final operand is the destination, so a URL there does not.
-        // The match starts at ADD, so a --checksum= flag stays in `unless` scope.
-        r##"(?mi)^ADD\s+(?:--\S+\s+)*(?:https?://|\[\s*(?:(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s,\]]+)\s*,\s*)*(?:"https?://(?:[^"\\\n]|\\.)*"|'https?://(?:[^'\\\n]|\\.)*'|https?://[^\s,\]]+)\s*,\s*["']?[^\s,\]])"##,
+        // The match starts at the line start, so a --checksum= flag stays in `unless` scope.
+        // An indented ADD must be uppercase, so a lowercase shell `add` on a RUN continuation line stays quiet.
+        r##"(?mi)^(?:ADD|[ \t]+(?-i:ADD))\s+(?:--\S+\s+)*(?:https?://|\[\s*(?:(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s,\]]+)\s*,\s*)*(?:"https?://(?:[^"\\\n]|\\.)*"|'https?://(?:[^'\\\n]|\\.)*'|https?://[^\s,\]]+)\s*,\s*["']?[^\s,\]])"##,
         Some(r"(?i)\s--checksum="),
         "ADD downloads a remote file at build time without checking it.",
         "Use ADD --checksum=sha256:..., download with curl and verify a checksum, or COPY a vendored file."
