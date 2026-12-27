@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Code: `code.ssrf` in Go now also reports a request value passed as the URL of `http.NewRequest`,
+  `http.NewRequestWithContext` and `http.PostForm`. A request value in the method or the body stays quiet
+  (#699 by @leninworld).
 - Code: `code.cors-wildcard` now also reports a wildcard in Flask-CORS's route decorator,
   `@cross_origin(origins="*")`. A fixed origin stays quiet, and so does a wildcard that is commented
   out between its arguments (#697 by @leninworld).
