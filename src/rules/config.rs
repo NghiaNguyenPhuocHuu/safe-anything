@@ -1735,8 +1735,25 @@ fn is_public_access_block(header: &str) -> bool {
         )
 }
 
+/// Whether Dockerfile line `n` continues the instruction above it: the nearest earlier line that
+/// is not blank or a comment ends with one `\` (two end the instruction), as BuildKit reads it.
+/// Only spaces and tabs may follow the `\`. Blank and comment lines inside a continuation are
+/// skipped, and a comment never starts one.
+fn continues_instruction(text: &Text, n: usize) -> bool {
+    (1..n)
+        .rev()
+        .map(|p| text.line(p))
+        .find(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
+        .map(|l| l.trim_end_matches([' ', '\t']))
+        .is_some_and(|l| l.ends_with('\\') && !l.ends_with("\\\\"))
+}
+
 pub fn keep(file: &FileInfo, text: &Text, f: &Finding, hcl: &mut HclWalk) -> bool {
     match f.rule.as_str() {
+        "config.docker-add-url" => {
+            // An indented ADD that continues the previous instruction is one of its operands.
+            !text.line(f.line).starts_with([' ', '\t']) || !continues_instruction(text, f.line)
+        }
         "config.docker-unpinned-image" => {
             let docker = hcl
                 .facts

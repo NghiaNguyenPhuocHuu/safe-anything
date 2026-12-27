@@ -3,8 +3,8 @@
 ## Unreleased
 
 - Config: `config.docker-add-url` now also reports a remote `ADD` without a checksum when the instruction is
-  indented with spaces or tabs. An indented `ADD` must be uppercase, so a lowercase `add` on a `RUN`
-  continuation line stays quiet (#695 by @leninworld).
+  indented with spaces or tabs. An indented `ADD` must be uppercase and stays quiet when it continues the
+  instruction above it, such as a `RUN` line ending in `\` (#695 by @leninworld).
 - Code: `code.weak-hash` now also reports crypto-js's progressive hashers, `CryptoJS.algo.MD5.create()` and
   `CryptoJS.algo.SHA1.create()`. `CryptoJS.algo.SHA256.create()` stays quiet.
 - Code: `code.ssrf` now also reports request-derived URLs passed to Axios `delete`, `patch`, `head`
