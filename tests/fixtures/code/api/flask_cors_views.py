@@ -12,7 +12,7 @@ def account():
 
 
 @app.get("/orders")
-@flask_cors.cross_origin(methods=["GET"], origins=["*"])
+@flask_cors.cross_origin(methods=["GET"], origins=[r"*"])
 def orders():
     return {"orders": []}
 
@@ -22,11 +22,6 @@ def orders():
 @cross_origin(origins="https://app.example.com")  # was @cross_origin(origins="*")
 def profile():
     return {"profile": "example"}
-
-
-# Safe: a function of the project's own with the same name, not the decorator in use.
-def cross_origin(origins="*"):
-    return origins
 
 
 # Safe: the wildcards are commented out.
@@ -127,7 +122,7 @@ def health():
 
 
 @app.get("/version")
-@cross_origin(origins="*" if app.debug else "https://app.example.com")
+@cross_origin(origins=u"*" if app.debug else "https://app.example.com")
 def version():
     return {"version": "1"}
 
@@ -136,3 +131,8 @@ def version():
 @cross_origin(origins=[app.config.get("ORIGIN") or "*"])
 def support():
     return {"support": "example"}
+
+
+# Safe: a function of the project's own with the same name, not the decorator in use.
+def cross_origin(origins="*"):
+    return origins
