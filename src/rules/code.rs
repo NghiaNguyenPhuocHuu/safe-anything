@@ -319,23 +319,27 @@ const DESER_MSG: &str =
     "Untrusted data is deserialized with a format that can run code or build arbitrary objects.";
 const DESER_FIX: &str = "Use a data-only format such as JSON, or a safe loader, and never deserialize input from users or the network.";
 
-/// A Go string literal.
+/// A Go string or rune literal.
 macro_rules! go_str {
     () => {
-        r#""(?:[^"\\\n]|\\.)*"|`[^`\n]*`"#
+        r#""(?:[^"\\\n]|\\.)*"|`[^`\n]*`|'(?:[^'\\\n]|\\.[0-9a-fA-F]*)'"#
     };
 }
 
-/// One argument of a Go call: names, strings, and calls up to two deep (`f(r.Context())`). A
-/// composite literal (`[]string{"a", "b"}`) has commas of its own and is not read.
+/// One argument of a Go call: names, strings, indexes (`methods[0]`), and calls up to two
+/// deep (`f(r.Context())`). A composite literal (`[]string{"a", "b"}`) has commas of its own
+/// and is not read.
 macro_rules! go_arg {
     () => {
         concat!(
             r#"(?:[^,(){}\[\];"'`\n]|"#,
             go_str!(),
-            r#"|\((?:[^(){};"`\n]|"#,
+            r#"|\[(?:[^(){}\[\];"'`\n]|"#,
             go_str!(),
-            r#"|\((?:[^(){};"`\n]|"#,
+            r")*\]",
+            r#"|\((?:[^(){};"'`\n]|"#,
+            go_str!(),
+            r#"|\((?:[^(){};"'`\n]|"#,
             go_str!(),
             r")*\))*\))+"
         )
