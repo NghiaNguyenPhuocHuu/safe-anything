@@ -1360,12 +1360,13 @@ pub static RULES: &[Rule] = &[
     ),
     // Flask-CORS's route decorator `@cross_origin(origins="*")`. It starts its line, so a function
     // of the same name or a trailing comment stays quiet; `#` comments between its arguments are
-    // skipped whole.
+    // skipped whole. The `*` has to be a whole string, not the start of a longer one like
+    // `"*" + DOMAIN`. In a list it is an element, not part of a condition like `if o != "*"`.
     rule!(
         "code.cors-wildcard",
         Low,
         py,
-        r#"(?m:^[ \t]*)@(?:flask_cors\.)?cross_origin\s*\((?:[^()#'"]|#[^\n]*\n|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|\([^()#\n]*\))*?\borigins\s*=\s*(?:['"]\*['"]|\[(?:[^()\[\]#'"]|#[^\n]*\n|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")*?['"]\*['"])"#,
+        r#"(?m:^[ \t]*)@(?:flask_cors\.)?cross_origin\s*\((?:[^()#'"]|#[^\n]*\n|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|\((?:[^()#'"]|#[^\n]*\n|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")*\))*?\borigins\s*=(?:\s|#[^\n]*\n)*(?:['"]\*['"]|\[(?:(?:[^()\[\]{}#'"]|#[^\n]*\n|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|\((?:[^()#'"]|#[^\n]*\n|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")*\)|\{(?:[^{}#'"]|#[^\n]*\n|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")*\})*?(?:,|\b(?:else|or)\b))?(?:\s|#[^\n]*\n)*['"]\*['"])(?:\s|#[^\n]*\n)*(?:[,)\]]|(?:if|for|or)\b)"#,
         None,
         "CORS allows every origin. Fine for public data; risky for anything behind a login.",
         "List the origins that may call the API instead of *."
