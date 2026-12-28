@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dependencies: a `replace` line in `go.mod` is now followed, so the version that Go builds is the one
+  looked up. A module replaced by a local folder is left out (#702 by @leninworld).
 - Code: `code.ssrf` in Go now also reports a request value passed as the URL of `http.NewRequest`,
   `http.NewRequestWithContext` and `http.PostForm`. A request value in the method or the body stays quiet
   (#699 by @leninworld).
