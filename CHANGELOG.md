@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Code: `code.ssrf` now has a Ruby entry: a first argument that starts with `params[...]` or `params.fetch(...)`,
+  also inside `URI(...)` or `URI.parse(...)`, in `URI.open`, `Net::HTTP.get`, `get_response`, `post` and
+  `post_form`, and in `get`, `post`, `put`, `patch`, `delete` and `head` of HTTParty, Faraday and RestClient
+  (#703 by @leninworld).
 - Dependencies: a `replace` line in `go.mod` is now followed, so the version that Go builds is the one
   looked up. A module replaced by a local folder is left out (#702 by @leninworld).
 - Code: `code.ssrf` in Go now also reports a request value passed as the URL of `http.NewRequest`,
