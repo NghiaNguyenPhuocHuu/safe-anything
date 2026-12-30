@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Code: `code.command-injection` now also reports Node `exec(req.query.cmd)` and `execSync(request.body.cmd)`, where the whole command is request input. A fixed string or `path.exec` stays quiet.
 - Dependencies: Composer patch releases (`-p`, `-pl` and `-patch`) now sort after the release they patch, so
   the suggested fix can be one, such as Magento's `2.4.8-p3` (#709 by @leninworld).
 - Code: `code.eval` now also reports JavaScript's `Function(...)` without `new`, which compiles a string the same way
