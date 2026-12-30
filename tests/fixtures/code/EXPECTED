@@ -619,3 +619,5 @@ api/flask_debug_dict.py:2 code.debug-enabled
 web/exec_req.js:1 code.command-injection
 web/exec_req.js:2 code.command-injection
 web/exec_req.js:3 code.command-injection
+api/aiohttp_ssrf.py:1 code.ssrf
+api/aiohttp_ssrf.py:2 code.ssrf
