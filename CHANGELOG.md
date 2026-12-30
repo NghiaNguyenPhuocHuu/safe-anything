@@ -10,6 +10,8 @@
   (`application.debug = True`, `application.config["DEBUG"] = True`). `application.debug = False` stays quiet.
 - Code: `code.jwt-none` now also reports PyJWT's `algorithms` as a tuple or set that contains `none`
   (`algorithms=("none",)`). A tuple of real algorithms stays quiet.
+- Code: `code.ssrf` now also reports Axios when the request URL is a `url` field on the options object
+  (`axios({ url: req.query.url })`). A fixed URL stays quiet.
 - Config: `config.weak-tls-version` now also reads Terraform: a `min_tls_version`, `minimum_tls_version` or
   `minimum_protocol_version` set to an old version, such as `"TLS1_0"`, `"1.1"` or `"TLSv1.1_2016"`
   (#707 by @leninworld).
