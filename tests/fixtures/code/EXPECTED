@@ -614,3 +614,5 @@ api/include_prefix.php:1 code.file-inclusion
 api/include_prefix.php:2 code.file-inclusion
 api/jwt_none_string.py:1 code.jwt-none
 api/jwt_none_string.py:2 code.jwt-none
+api/flask_debug_dict.py:1 code.debug-enabled
+api/flask_debug_dict.py:2 code.debug-enabled
