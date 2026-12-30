@@ -6,7 +6,8 @@
 - Code: `code.jwt-none` now also reports `algorithms='none'` as a string, not only a list, tuple or set.
   `algorithms='HS256'` stays quiet, and so do a longer name such as `compression_algorithms='none'` and an error
   text that mentions `algorithms='none'`.
-- Code: `code.debug-enabled` now also reports Flask `app.config.update({"DEBUG": True})`. `{"DEBUG": False}` stays quiet.
+- Code: `code.debug-enabled` now also reports Flask `app.config.update({"DEBUG": True})`. `{"DEBUG": False}` stays
+  quiet, and so does a `DEBUG` that is commented out, depends on a condition or belongs to a nested dictionary.
 - Code: `code.command-injection` now also reports Node `exec(req.query.cmd)` and `execSync(request.body.cmd)`, where the whole command is request input. A fixed string or `path.exec` stays quiet.
 - Code: `code.ssrf` now also reports `session.get(request.args[...])` as aiohttp does. A fixed URL stays quiet.
 - Code: `code.ssrf` now has a Java entry: `new URL(request.getParameter(...))`. A fixed URL stays quiet.
