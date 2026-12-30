@@ -593,7 +593,7 @@ pub static RULES: &[Rule] = &[
         "code.command-injection",
         High,
         js,
-        r#"(?m)(?:^|[^.\w\n]|\b(?:child_process|childProcess|cp)\.)(?:exec|execSync)\s*\(\s*(?:`[^`]*\$\{|['"][^'"]*['"]\s*\+|req(?:uest)?\.(?:query|params|body))"#,
+        r#"(?m)(?:^|[^.\w\n]|\b(?:child_process|childProcess|cp)\.)(?:exec|execSync)\s*\(\s*(?:`[^`]*\$\{|['"][^'"]*['"]\s*\+|req(?:uest)?\.(?:query|params|body)\b)"#,
         None,
         CMD_MSG,
         CMD_FIX
