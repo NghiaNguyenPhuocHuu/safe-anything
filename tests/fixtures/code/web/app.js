@@ -131,3 +131,8 @@ axios.delete("https://api.example.com/expired-sessions");
 axios.patch(req.body.url, data);
 axios.head(req.params.target);
 axios.options(req.query.url);
+$("#x").html(userInput);
+el.html(`<p>${name}</p>`);
+el.html(DOMPurify.sanitize(userInput));
+el.html("<b>static</b>");
+el.html();

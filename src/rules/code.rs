@@ -358,6 +358,17 @@ pub static RULES: &[Rule] = &[
         "HTML is written from a variable; if it holds user input, scripts run in the page (XSS).",
         "Use textContent for text, or sanitize the HTML with a library such as DOMPurify first."
     ),
+    // jQuery / cheerio `.html(value)` writes HTML the way `innerHTML` does. A getter
+    // (`.html()`), a quoted literal, or a sanitizer call stays quiet.
+    rule!(
+        "code.xss-inner-html",
+        Medium,
+        js,
+        r#"\.html\s*\(\s*(?:[A-Za-z_$]|`[^`\n]*\$\{)"#,
+        Some(SANITIZER),
+        "HTML is written from a variable; if it holds user input, scripts run in the page (XSS).",
+        "Use textContent for text, or sanitize the HTML with a library such as DOMPurify first."
+    ),
     rule!(
         "code.xss-document-write",
         Medium,
