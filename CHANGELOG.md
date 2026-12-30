@@ -8,6 +8,7 @@
 - Code: `code.command-injection` now also reports Node `exec(req.query.cmd)` and `execSync(request.body.cmd)`, where the whole command is request input. A fixed string or `path.exec` stays quiet.
 - Code: `code.ssrf` now also reports `session.get(request.args[...])` as aiohttp does. A fixed URL stays quiet.
 - Code: `code.ssrf` now has a Java entry: `new URL(request.getParameter(...))`. A fixed URL stays quiet.
+- Code: `code.ssrf` now has a C# entry: `GetStringAsync(Request.Query[...])` and the other HttpClient verbs with `Request.Query` / `QueryString`. A fixed URL stays quiet.
 - Dependencies: Composer patch releases (`-p`, `-pl` and `-patch`) now sort after the release they patch, so
   the suggested fix can be one, such as Magento's `2.4.8-p3` (#709 by @leninworld).
 - Code: `code.eval` now also reports JavaScript's `Function(...)` without `new`, which compiles a string the same way
