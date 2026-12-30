@@ -612,3 +612,5 @@ api/index.php:31 code.eval
 api/index.php:32 code.eval
 api/include_prefix.php:1 code.file-inclusion
 api/include_prefix.php:2 code.file-inclusion
+api/jwt_none_string.py:1 code.jwt-none
+api/jwt_none_string.py:2 code.jwt-none
