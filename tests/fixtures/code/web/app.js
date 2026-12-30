@@ -136,3 +136,8 @@ const lit = Function('a', 'b');
 axios({ url: req.query.url });
 axios.request({ url: req.params.target });
 axios({ url: "https://api.example.com/status" });
+$("#x").html(userInput);
+el.html(`<p>${name}</p>`);
+el.html(DOMPurify.sanitize(userInput));
+el.html("<b>static</b>");
+el.html();
