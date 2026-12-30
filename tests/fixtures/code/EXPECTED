@@ -610,3 +610,5 @@ web/app.js:139 code.xss-inner-html
 web/app.js:140 code.xss-inner-html
 api/index.php:31 code.eval
 api/index.php:32 code.eval
+api/Path.cs:1 code.path-traversal
+api/Path.cs:2 code.path-traversal
