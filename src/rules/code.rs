@@ -1690,7 +1690,7 @@ pub static RULES: &[Rule] = &[
         "code.unsafe-deserialization",
         High,
         py,
-        r"\b(?:pickle|dill|cloudpickle)\.loads?\s*\(|\bpickle\.Unpickler\s*\(|\bjsonpickle\.decode\s*\(|\byaml\.unsafe_load\s*\(|\bmarshal\.loads?\s*\(|\b(?:pd|pandas)\.read_pickle\s*\(|\bjoblib\.load\s*\(|\b(?:np|numpy)\.load\s*\([^)\n]*\ballow_pickle\s*=\s*True\b",
+        r"\b(?:pickle|dill|cloudpickle)\.loads?\s*\(|\bpickle\.Unpickler\s*\(|\bjsonpickle\.decode\s*\(|\byaml\.(?:unsafe_load|full_load(?:_all)?)\s*\(|\bmarshal\.loads?\s*\(|\b(?:pd|pandas)\.read_pickle\s*\(|\bjoblib\.load\s*\(|\b(?:np|numpy)\.load\s*\([^)\n]*\ballow_pickle\s*=\s*True\b",
         None,
         DESER_MSG,
         DESER_FIX
