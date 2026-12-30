@@ -140,3 +140,7 @@ percent_call_prefix_path = open("/srv/%s/%s" % (label(user), request.args["f"]))
 format_call_prefix_path = open("/srv/{}/{}".format(label(user), request.args["f"]))
 format_keyword_call_prefix_path = open("/srv/{d}/{f}".format(d=label(user), f=request.args["f"]))
 safe_format_keyword_wrapped_path = open("/srv/{f}".format(f=secure_filename(request.args["f"])))
+application.debug = True
+application.debug = False
+application.config["DEBUG"] = True
+application.config.update(DEBUG=True)
