@@ -131,3 +131,6 @@ axios.delete("https://api.example.com/expired-sessions");
 axios.patch(req.body.url, data);
 axios.head(req.params.target);
 axios.options(req.query.url);
+axios({ url: req.query.url });
+axios.request({ url: req.params.target });
+axios({ url: "https://api.example.com/status" });
