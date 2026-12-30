@@ -503,6 +503,17 @@ pub static RULES: &[Rule] = &[
         "Code is evaluated from a string at run time; if any part comes from input, an attacker can run code.",
         "Remove eval. Parse data with JSON.parse / json.loads, or map allowed inputs to functions."
     ),
+    // PHP: `create_function` compiles a string of code the way `eval` does (removed in PHP 8,
+    // still in older trees).
+    rule!(
+        "code.eval",
+        High,
+        php,
+        r"\bcreate_function\s*\(",
+        None,
+        "Code is evaluated from a string at run time; if any part comes from input, an attacker can run code.",
+        "Remove eval. Parse data with JSON.parse / json.loads, or map allowed inputs to functions."
+    ),
     // Ruby: `eval` without parentheses (`eval params[:expr]`) and the string forms of
     // `instance_eval` / `class_eval` / `module_eval` run a string as code the way `eval(...)`
     // does. The block forms (`instance_eval { ... }`, `class_eval do ... end`) run no string

@@ -19,6 +19,8 @@
   `LocalRedirect` and a fixed path stay quiet.
 - Code: `code.xss-inner-html` now also reports jQuery/cheerio `.html(value)` when the value is a
   variable or a template with `${...}`. `.html()`, a quoted literal and a sanitizer call stay quiet.
+- Code: `code.eval` now also reports PHP's `create_function(...)`, which compiles a string of code
+  the way `eval` does.
 - Config: `config.weak-tls-version` now also reads Terraform: a `min_tls_version`, `minimum_tls_version` or
   `minimum_protocol_version` set to an old version, such as `"TLS1_0"`, `"1.1"` or `"TLSv1.1_2016"`
   (#707 by @leninworld).

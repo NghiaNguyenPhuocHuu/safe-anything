@@ -608,3 +608,5 @@ api/Redirect.cs:3 code.open-redirect
 api/Redirect.cs:7 code.open-redirect
 web/app.js:139 code.xss-inner-html
 web/app.js:140 code.xss-inner-html
+api/index.php:31 code.eval
+api/index.php:32 code.eval
