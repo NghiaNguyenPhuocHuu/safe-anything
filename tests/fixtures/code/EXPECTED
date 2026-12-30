@@ -610,3 +610,5 @@ web/app.js:139 code.xss-inner-html
 web/app.js:140 code.xss-inner-html
 api/index.php:31 code.eval
 api/index.php:32 code.eval
+api/flask_debug_dict.py:1 code.debug-enabled
+api/flask_debug_dict.py:2 code.debug-enabled
