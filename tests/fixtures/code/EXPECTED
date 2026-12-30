@@ -610,3 +610,5 @@ web/app.js:139 code.xss-inner-html
 web/app.js:140 code.xss-inner-html
 api/index.php:31 code.eval
 api/index.php:32 code.eval
+api/yaml_full_load.py:1 code.unsafe-deserialization
+api/yaml_full_load.py:2 code.unsafe-deserialization
