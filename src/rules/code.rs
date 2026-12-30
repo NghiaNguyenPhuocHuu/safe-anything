@@ -1125,6 +1125,18 @@ pub static RULES: &[Rule] = &[
         "The redirect target is taken from the request, so a crafted link can send users to any site from your domain (open redirect).",
         "Redirect only to a fixed path or a URL on an allow list; never pass request input straight to redirect."
     ),
+    // ASP.NET: `Response.Redirect(Request.QueryString[...])` and ASP.NET Core
+    // `Redirect(Request.Query[...])` / `Results.Redirect(request.Query[...])`.
+    // `LocalRedirect` stays on the same host, so it stays quiet.
+    rule!(
+        "code.open-redirect",
+        Medium,
+        cs,
+        r"\b(?:Response\.)?Redirect(?:Permanent)?\s*\(\s*(?:Request|request)\.(?:QueryString|Query)\b|\bResults\.Redirect\s*\(\s*request\.Query\b",
+        None,
+        "The redirect target is taken from the request, so a crafted link can send users to any site from your domain (open redirect).",
+        "Redirect only to a fixed path or a URL on an allow list; never pass request input straight to redirect."
+    ),
     // Rails: `redirect_to params[...]`. With `allow_other_host: false` Rails refuses another host
     // itself, so that form stays quiet: `rails_redirect_own_host_only` reads the whole call for
     // it, across lines, outside strings and comments.
