@@ -14,7 +14,9 @@
   `async with`, which reads the user session in Flask and Django.
 - Code: `code.ssrf` now has a Java entry: `new URL(request.getParameter(...))` that is opened with `openStream()` or
   `openConnection()`. A fixed URL stays quiet, and so does a URL that is only read, for example for its host.
-- Code: `code.ssrf` now has a C# entry: `GetStringAsync(Request.Query[...])` and the other HttpClient verbs with `Request.Query` / `QueryString`. A fixed URL stays quiet.
+- Code: `code.ssrf` now has a C# entry: `GetStringAsync(Request.Query[...])` and the other HttpClient verbs with
+  `Request.Query` / `QueryString`, called on an HTTP client. A fixed URL stays quiet, and so does a cache or a
+  repository with the same method names.
 - Code: `code.path-traversal` now has a C# entry: `File.ReadAllText(Request.Query[...])` and the other `File` reads of `Request.Query` / `QueryString`. A fixed path stays quiet.
 - Code: `code.unsafe-deserialization` now also reports `yaml.full_load` and `yaml.full_load_all`, which still use the full constructor set. `yaml.safe_load` stays quiet.
 - Dependencies: Composer patch releases (`-p`, `-pl` and `-patch`) now sort after the release they patch, so
