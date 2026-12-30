@@ -1110,7 +1110,7 @@ pub static RULES: &[Rule] = &[
         "code.ssrf",
         High,
         java,
-        r"\bnew\s+(?:java\s*\.\s*net\s*\.\s*)?URL\s*\(\s*\w+(?:\(\s*\))?(?:\s*\.\s*\w+(?:\(\s*\))?)*\s*\.\s*getParameter\s*\(",
+        r"\bnew\s+(?:java\s*\.\s*net\s*\.\s*)?URL\s*\(\s*(?:\w+(?:\(\s*\))?\s*\.\s*)*\w*(?i:req)\w*(?:\(\s*\))?\s*\.\s*getParameter\s*\([^}]{0,300}?\.\s*(?:openStream|openConnection)\s*\(",
         None,
         "The server fetches a URL taken from the request, so users can reach internal services (SSRF).",
         "Allow only known hosts, block private and link-local addresses, and never pass the raw URL through."
