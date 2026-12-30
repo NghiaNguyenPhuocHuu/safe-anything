@@ -590,3 +590,5 @@ api/proxy_controller.rb:11 code.ssrf
 api/proxy_controller.rb:12 code.ssrf
 api/proxy_controller.rb:13 code.ssrf
 api/proxy_controller.rb:37 code.ssrf
+api/index.php:31 code.eval
+api/index.php:32 code.eval
