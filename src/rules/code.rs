@@ -1060,7 +1060,7 @@ pub static RULES: &[Rule] = &[
         "code.ssrf",
         High,
         py,
-        r"\b(?:requests(?:\.Session\(\))?\.(?:get|post|put|patch|delete|head|options|request)|urlopen|httpx(?:\.(?:Async)?Client\(\))?\.(?:get|post|put|patch|delete|head|options)|session\.(?:get|post|put|patch|delete|head|request))\s*\(\s*request\.(?:args|form|values|GET|POST|json)",
+        r"\b(?:requests(?:\.Session\(\))?\.(?:get|post|put|patch|delete|head|options|request)|urlopen|httpx(?:\.(?:Async)?Client\(\))?\.(?:get|post|put|patch|delete|head|options)|session\.(?:post|put|patch|head)|(?:await|async\s+with)\s+(?:\w+\.)*session\.(?:get|delete))\s*\(\s*request\.(?:args|form|values|GET|POST|json)",
         None,
         "The server fetches a URL taken from the request, so users can reach internal services (SSRF).",
         "Allow only known hosts, block private and link-local addresses, and never pass the raw URL through."

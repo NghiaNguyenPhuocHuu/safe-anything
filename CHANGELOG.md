@@ -9,7 +9,9 @@
 - Code: `code.debug-enabled` now also reports Flask `app.config.update({"DEBUG": True})`. `{"DEBUG": False}` stays
   quiet, and so does a `DEBUG` that is commented out, depends on a condition or belongs to a nested dictionary.
 - Code: `code.command-injection` now also reports Node `exec(req.query.cmd)` and `execSync(request.body.cmd)`, where the whole command is request input. A fixed string or `path.exec` stays quiet.
-- Code: `code.ssrf` now also reports `session.get(request.args[...])` as aiohttp does. A fixed URL stays quiet.
+- Code: `code.ssrf` now also reports a request value as the URL of an aiohttp session, such as
+  `await session.get(request.args[...])`. A fixed URL stays quiet, and so does `session.get(...)` without `await` or
+  `async with`, which reads the user session in Flask and Django.
 - Code: `code.ssrf` now has a Java entry: `new URL(request.getParameter(...))`. A fixed URL stays quiet.
 - Code: `code.ssrf` now has a C# entry: `GetStringAsync(Request.Query[...])` and the other HttpClient verbs with `Request.Query` / `QueryString`. A fixed URL stays quiet.
 - Code: `code.path-traversal` now has a C# entry: `File.ReadAllText(Request.Query[...])` and the other `File` reads of `Request.Query` / `QueryString`. A fixed path stays quiet.
