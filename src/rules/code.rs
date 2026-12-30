@@ -1744,7 +1744,7 @@ pub static RULES: &[Rule] = &[
         "code.file-inclusion",
         Critical,
         php,
-        r"\b(?:include|require)(?:_once)?\s*\(?\s*\$_(?:GET|POST|REQUEST|COOKIE)\b",
+        r#"\b(?:include|require)(?:_once)?\s*\(?\s*(?:['"][^'"\n]*['"]\s*\.\s*)?\$_(?:GET|POST|REQUEST|COOKIE)\b"#,
         None,
         "A file to include comes from the request, so attackers can load other files or remote code.",
         "Map allowed page names to fixed files instead of including request input."
