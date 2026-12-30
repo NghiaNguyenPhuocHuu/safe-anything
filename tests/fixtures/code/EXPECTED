@@ -602,3 +602,7 @@ web/app.js:137 code.ssrf
 api/views.py:151 code.ssrf
 api/views.py:152 code.ssrf
 api/views.py:153 code.ssrf
+api/Redirect.cs:1 code.open-redirect
+api/Redirect.cs:2 code.open-redirect
+api/Redirect.cs:3 code.open-redirect
+api/Redirect.cs:7 code.open-redirect

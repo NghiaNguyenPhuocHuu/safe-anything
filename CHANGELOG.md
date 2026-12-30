@@ -14,6 +14,9 @@
   (`axios({ url: req.query.url })`). A fixed URL stays quiet.
 - Code: `code.ssrf` now also reports a request URL passed to `requests.Session().get`, `httpx.Client().get`
   and `httpx.AsyncClient().get`. A fixed URL on those clients stays quiet.
+- Code: `code.open-redirect` now has a C# entry: `Response.Redirect(Request.QueryString[...])`,
+  ASP.NET Core `Redirect(Request.Query[...])` and `Results.Redirect(request.Query[...])`.
+  `LocalRedirect` and a fixed path stay quiet.
 - Config: `config.weak-tls-version` now also reads Terraform: a `min_tls_version`, `minimum_tls_version` or
   `minimum_protocol_version` set to an old version, such as `"TLS1_0"`, `"1.1"` or `"TLSv1.1_2016"`
   (#707 by @leninworld).
