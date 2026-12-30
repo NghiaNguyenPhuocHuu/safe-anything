@@ -5,6 +5,7 @@
 - Code: `code.file-inclusion` now also reports `include`/`require` when request input is joined after a fixed directory (`include 'pages/' . $_GET['p']`). A path that is not request input stays quiet.
 - Code: `code.jwt-none` now also reports `algorithms='none'` as a string, not only a list, tuple or set. `algorithms='HS256'` stays quiet.
 - Code: `code.debug-enabled` now also reports Flask `app.config.update({"DEBUG": True})`. `{"DEBUG": False}` stays quiet.
+- Code: `code.command-injection` now also reports Node `exec(req.query.cmd)` and `execSync(request.body.cmd)`, where the whole command is request input. A fixed string or `path.exec` stays quiet.
 - Dependencies: Composer patch releases (`-p`, `-pl` and `-patch`) now sort after the release they patch, so
   the suggested fix can be one, such as Magento's `2.4.8-p3` (#709 by @leninworld).
 - Code: `code.eval` now also reports JavaScript's `Function(...)` without `new`, which compiles a string the same way
