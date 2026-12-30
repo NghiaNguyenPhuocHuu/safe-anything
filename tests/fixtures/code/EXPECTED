@@ -599,3 +599,6 @@ api/views.py:148 code.jwt-none
 api/views.py:150 code.jwt-none
 web/app.js:136 code.ssrf
 web/app.js:137 code.ssrf
+api/views.py:151 code.ssrf
+api/views.py:152 code.ssrf
+api/views.py:153 code.ssrf
