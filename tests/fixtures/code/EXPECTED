@@ -590,3 +590,6 @@ api/proxy_controller.rb:11 code.ssrf
 api/proxy_controller.rb:12 code.ssrf
 api/proxy_controller.rb:13 code.ssrf
 api/proxy_controller.rb:37 code.ssrf
+api/views.py:143 code.jwt-none
+api/views.py:144 code.jwt-none
+api/views.py:146 code.jwt-none
