@@ -625,3 +625,5 @@ api/Ssrf.java:2 code.ssrf
 api/Ssrf.java:3 code.ssrf
 api/Ssrf.cs:1 code.ssrf
 api/Ssrf.cs:2 code.ssrf
+api/Path.cs:1 code.path-traversal
+api/Path.cs:2 code.path-traversal
