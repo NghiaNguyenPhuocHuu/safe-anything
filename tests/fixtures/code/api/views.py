@@ -144,3 +144,7 @@ application.debug = True
 application.debug = False
 application.config["DEBUG"] = True
 application.config.update(DEBUG=True)
+jwt.decode(token, key, algorithms=("none",))
+jwt.decode(token, key, algorithms=("HS256", "none"))
+jwt.decode(token, key, algorithms=("HS256",))
+jwt.decode(token, key, algorithms={'none'})
