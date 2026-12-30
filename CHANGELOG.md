@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dependencies: Composer patch releases (`-p`, `-pl` and `-patch`) now sort after the release they patch, so
+  the suggested fix can be one, such as Magento's `2.4.8-p3` (#709 by @leninworld).
 - Config: `config.weak-tls-version` now also reads Terraform: a `min_tls_version`, `minimum_tls_version` or
   `minimum_protocol_version` set to an old version, such as `"TLS1_0"`, `"1.1"` or `"TLSv1.1_2016"`
   (#707 by @leninworld).
