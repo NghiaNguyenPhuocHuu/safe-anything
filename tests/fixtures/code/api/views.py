@@ -152,3 +152,5 @@ requests.Session().get(request.args['url'])
 httpx.Client().get(request.args['url'])
 httpx.AsyncClient().get(request.args['url'])
 requests.Session().get("https://api.example.com/status")
+lambda_.Function(self, "Api", runtime=runtime, handler=handler)
+default_algorithms = {"none": NoneAlgorithm(), "HS256": HMACAlgorithm()}

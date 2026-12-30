@@ -307,6 +307,7 @@ const SQLI_MSG: &str = "A SQL query is built from variables by string formatting
 const SQLI_FIX: &str = "Use parameterized queries (placeholders like ?, $1 or %s passed separately) or the ORM's query builder.";
 const SANITIZER: &str =
     r"(?i:purify|(?:\b|_)sanitiz|(?:\b|_)sanitis)|(?-i:[a-z0-9](?:Sanitiz|Sanitis))";
+const HTML_SAFE: &str = r"(?i:purify|(?:\b|_)sanitiz|(?:\b|_)sanitis)|(?-i:[a-z0-9](?:Sanitiz|Sanitis))|^(?:c|ctx|context|res|response|reply|Response|cheerio|\$|doc|pdf)\s*\.html\b";
 const SQLI_SAFE_JS: &str =
     r"\b(?:parseInt|parseFloat|Number|escapeIdentifier|escapeLiteral|escapeId)\s*\(|\.escape\s*\(";
 const SQLI_SAFE_GO: &str = r#"\bstrconv\.(?:Itoa|FormatInt|FormatUint)\(|\bpq\.Quote(?:Identifier|Literal)\(|\bpgx\.Identifier\b|\bstrings\.ReplaceAll\([^,]+,\s*(?:`"`|"\\"")\s*,\s*(?:`""`|"\\"\\"")\s*\)"#;
@@ -359,13 +360,15 @@ pub static RULES: &[Rule] = &[
         "Use textContent for text, or sanitize the HTML with a library such as DOMPurify first."
     ),
     // jQuery / cheerio `.html(value)` writes HTML the way `innerHTML` does. A getter
-    // (`.html()`), a quoted literal, or a sanitizer call stays quiet.
+    // (`.html()`), a quoted literal, or a sanitizer call stays quiet, and so do Hono's
+    // `c.html(...)`, which answers a request, cheerio's `$.html(...)`, which reads, and jsPDF's
+    // `doc.html(...)`, which draws.
     rule!(
         "code.xss-inner-html",
         Medium,
         js,
-        r#"\.html\s*\(\s*(?:[A-Za-z_$]|`[^`\n]*\$\{)"#,
-        Some(SANITIZER),
+        r#"(?:[\w$]+|[)\]])\s*\.html\s*\(\s*(?:[A-Za-z_$]|`[^`\n]*\$\{)"#,
+        Some(HTML_SAFE),
         "HTML is written from a variable; if it holds user input, scripts run in the page (XSS).",
         "Use textContent for text, or sanitize the HTML with a library such as DOMPurify first."
     ),
@@ -498,8 +501,19 @@ pub static RULES: &[Rule] = &[
         "code.eval",
         High,
         code,
-        r"(?m)(?:^|[^\w.$\n])eval\s*\(|\b(?:window|globalThis|global)\.eval\s*\(|\b(?:new\s+)?Function\s*\(",
-        Some(r#"^(?:new\s+)?Function\s*\(\s*(?:(?:'[^']*'|"[^"]*")\s*,?\s*)+\)"#),
+        r"(?m)(?:^|[^\w.$\n])eval\s*\(|\b(?:window|globalThis|global)\.eval\s*\(|\bnew\s+Function\s*\(",
+        Some(r#"^new\s+Function\s*\(\s*(?:(?:'[^']*'|"[^"]*")\s*,?\s*)+\)"#),
+        "Code is evaluated from a string at run time; if any part comes from input, an attacker can run code.",
+        "Remove eval. Parse data with JSON.parse / json.loads, or map allowed inputs to functions."
+    ),
+    // JavaScript: `Function(...)` compiles a string without `new` too. A method or class of that
+    // name on an object, such as `lambda.Function(...)` in the AWS CDK, runs no string.
+    rule!(
+        "code.eval",
+        High,
+        js,
+        r"(?m)(?:^|[^\w.$\n])Function\s*\(",
+        Some(r#"^.?Function\s*\(\s*(?:(?:'[^']*'|"[^"]*")\s*,?\s*)+\)"#),
         "Code is evaluated from a string at run time; if any part comes from input, an attacker can run code.",
         "Remove eval. Parse data with JSON.parse / json.loads, or map allowed inputs to functions."
     ),
@@ -1362,7 +1376,7 @@ pub static RULES: &[Rule] = &[
         High,
         js_py,
         // `none` can sit anywhere in the allow list; `[^\]]*` stays inside the list's own brackets.
-        r#"algorithms\s*[:=]\s*[\[({][^\]})]*['"](?i:none)['"]|['"]verify_signature['"]\s*:\s*False|jwt\.decode\([^)]*verify\s*=\s*False"#,
+        r#"algorithms\s*[:=]\s*(?:[\[(][^\])]*['"](?i:none)['"]|\{[^{}:]*['"](?i:none)['"]\s*[,}])|['"]verify_signature['"]\s*:\s*False|jwt\.decode\([^)]*verify\s*=\s*False"#,
         None,
         "JWT signatures are not checked, so anyone can forge a token.",
         "Verify tokens with a fixed list of real algorithms (e.g. RS256 or HS256) and the right key."
