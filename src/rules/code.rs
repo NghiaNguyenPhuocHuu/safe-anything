@@ -1521,14 +1521,14 @@ pub static RULES: &[Rule] = &[
         "Turn debug off outside local development (read it from the environment)."
     ),
     // Flask turns the debugger on outside `.run(...)` too: `app.debug = True` and
-    // `app.config["DEBUG"] = True` (also `app.config.update(DEBUG=True)`). A False value or a
-    // non-constant one stays quiet, and a `debug` attribute on another object (self.debug) is
-    // not Flask's switch.
+    // `app.config["DEBUG"] = True` (also `app.config.update(DEBUG=True)`). The WSGI name
+    // `application` is the same switch. A False value or a non-constant one stays quiet, and a
+    // `debug` attribute on another object (self.debug) is not Flask's switch.
     rule!(
         "code.debug-enabled",
         Medium,
         py,
-        r#"(?m)^\s*app\.(?:debug\s*=\s*True\b|config\[["']DEBUG["']\]\s*=\s*True\b|config\.update\([^)]*\bDEBUG\s*=\s*True\b)"#,
+        r#"(?m)^\s*app(?:lication)?\.(?:debug\s*=\s*True\b|config\[["']DEBUG["']\]\s*=\s*True\b|config\.update\([^)]*\bDEBUG\s*=\s*True\b)"#,
         None,
         "The app runs in debug mode; the debugger can run code and leaks internals.",
         "Turn debug off outside local development (read it from the environment)."

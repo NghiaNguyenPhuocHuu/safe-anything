@@ -6,6 +6,8 @@
   the suggested fix can be one, such as Magento's `2.4.8-p3` (#709 by @leninworld).
 - Code: `code.eval` now also reports `Function(...)` without `new`, which compiles a string the same way `new Function` does.
   A call whose arguments are all string literals stays quiet.
+- Code: `code.debug-enabled` now also reports Flask's debugger on the WSGI name `application`
+  (`application.debug = True`, `application.config["DEBUG"] = True`). `application.debug = False` stays quiet.
 - Config: `config.weak-tls-version` now also reads Terraform: a `min_tls_version`, `minimum_tls_version` or
   `minimum_protocol_version` set to an old version, such as `"TLS1_0"`, `"1.1"` or `"TLSv1.1_2016"`
   (#707 by @leninworld).
