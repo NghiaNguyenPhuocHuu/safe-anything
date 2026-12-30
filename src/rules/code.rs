@@ -1100,6 +1100,15 @@ pub static RULES: &[Rule] = &[
     rule!(
         "code.ssrf",
         High,
+        java,
+        r"\bnew\s+(?:java\s*\.\s*net\s*\.\s*)?URL\s*\(\s*\w+(?:\(\s*\))?(?:\s*\.\s*\w+(?:\(\s*\))?)*\s*\.\s*getParameter\s*\(",
+        None,
+        "The server fetches a URL taken from the request, so users can reach internal services (SSRF).",
+        "Allow only known hosts, block private and link-local addresses, and never pass the raw URL through."
+    ),
+    rule!(
+        "code.ssrf",
+        High,
         php,
         r"\b(?:file_get_contents|curl_init|fopen)\s*\(\s*\$_(?:GET|POST|REQUEST)\b|\bCURLOPT_URL\s*(?:,|=>)\s*\$_(?:GET|POST|REQUEST)\b",
         None,
