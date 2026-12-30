@@ -3,7 +3,9 @@
 ## Unreleased
 
 - Code: `code.file-inclusion` now also reports `include`/`require` when request input is joined after a fixed directory (`include 'pages/' . $_GET['p']`). A path that is not request input stays quiet.
-- Code: `code.jwt-none` now also reports `algorithms='none'` as a string, not only a list, tuple or set. `algorithms='HS256'` stays quiet.
+- Code: `code.jwt-none` now also reports `algorithms='none'` as a string, not only a list, tuple or set.
+  `algorithms='HS256'` stays quiet, and so do a longer name such as `compression_algorithms='none'` and an error
+  text that mentions `algorithms='none'`.
 - Code: `code.debug-enabled` now also reports Flask `app.config.update({"DEBUG": True})`. `{"DEBUG": False}` stays quiet.
 - Code: `code.command-injection` now also reports Node `exec(req.query.cmd)` and `execSync(request.body.cmd)`, where the whole command is request input. A fixed string or `path.exec` stays quiet.
 - Code: `code.ssrf` now also reports `session.get(request.args[...])` as aiohttp does. A fixed URL stays quiet.

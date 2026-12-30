@@ -1403,7 +1403,7 @@ pub static RULES: &[Rule] = &[
         High,
         js_py,
         // `none` can sit anywhere in the allow list; `[^\]]*` stays inside the list's own brackets.
-        r#"algorithms\s*[:=]\s*(?:[\[(][^\])]*['"](?i:none)['"]|\{[^{}:]*['"](?i:none)['"]\s*[,}]|['"](?i:none)['"])|['"]verify_signature['"]\s*:\s*False|jwt\.decode\([^)]*verify\s*=\s*False"#,
+        r#"algorithms\s*[:=]\s*(?:[\[(][^\])]*['"](?i:none)['"]|\{[^{}:]*['"](?i:none)['"]\s*[,}])|\balgorithms\s*[:=]\s*['"](?i:none)['"]\s*(?:[,;)}]|#|//|(?m:$))|['"]verify_signature['"]\s*:\s*False|jwt\.decode\([^)]*verify\s*=\s*False"#,
         None,
         "JWT signatures are not checked, so anyone can forge a token.",
         "Verify tokens with a fixed list of real algorithms (e.g. RS256 or HS256) and the right key."
