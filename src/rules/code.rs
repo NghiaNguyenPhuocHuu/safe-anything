@@ -1119,7 +1119,7 @@ pub static RULES: &[Rule] = &[
         "code.ssrf",
         High,
         cs,
-        r"\b(?i:\w*http\w*|_?client|createclient)(?:\([^()\n]*\))?\s*\.\s*(?:GetStringAsync|GetAsync|GetByteArrayAsync|GetStreamAsync|PostAsync|PutAsync|PatchAsync|DeleteAsync)\s*\(\s*(?:Request|request)\.(?:QueryString|Query)\s*(?:\[|\.\s*Get\s*\()",
+        r"\b(?i:\w*http\w*|_?client|createclient)(?:\([^()\n]*\))?\s*\.\s*(?:GetStringAsync|GetAsync|GetByteArrayAsync|GetStreamAsync|PostAsync|PutAsync|PatchAsync|DeleteAsync)\s*\(\s*(?:Request|request)\.(?:QueryString|Query|Form)\s*(?:\[|\.\s*Get\s*\()",
         None,
         "The server fetches a URL taken from the request, so users can reach internal services (SSRF).",
         "Allow only known hosts, block private and link-local addresses, and never pass the raw URL through."
