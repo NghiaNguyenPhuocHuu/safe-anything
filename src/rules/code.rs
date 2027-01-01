@@ -981,7 +981,7 @@ pub static RULES: &[Rule] = &[
         "code.path-traversal",
         High,
         js,
-        r#"\b(?:sendFile|readFile|readFileSync|createReadStream|download|unlink|unlinkSync|writeFile|writeFileSync|appendFile|appendFileSync|createWriteStream|rm|rmSync)\s*\(\s*(?:path\.(?:join|resolve)\s*\([^()]*?|`[^`]*\$\{\s*|(?:["'][^"'\n]*["']|__dirname)(?:\s*\+\s*["'][^"'\n]*["'])*\s*\+\s*)?(?:req|request)\.(?:query|params|body)"#,
+        r#"(?:(?:\b(?:res|response|reply)|\))\s*\.\s*download|\b(?:sendFile|readFile|readFileSync|createReadStream|unlink|unlinkSync|writeFile|writeFileSync|appendFile|appendFileSync|createWriteStream|rm|rmSync))\s*\(\s*(?:path\.(?:join|resolve)\s*\([^()]*?|`[^`]*\$\{\s*|(?:["'][^"'\n]*["']|__dirname)(?:\s*\+\s*["'][^"'\n]*["'])*\s*\+\s*)?(?:req|request)\.(?:query|params|body)"#,
         Some(r"\broot\s*:"),
         "A file path comes straight from the request, so ../ can reach any file on the server (path traversal).",
         "Resolve the path against a fixed base directory and reject results outside it, or map ids to known files."
@@ -1051,7 +1051,7 @@ pub static RULES: &[Rule] = &[
         "code.ssrf",
         High,
         js,
-        r"\b(?:fetch|axios(?:\.(?:get|post|put|patch|delete|head|options|request))?|got|needle|http\.get|https\.get|request)\s*\(\s*(?:req|request)\.(?:query|params|body)|\baxios(?:\.(?:get|post|put|patch|delete|head|options|request))?\s*\(\s*\{[^{}]*\burl\s*:\s*(?:req|request)\.(?:query|params|body)",
+        r"(?m)(?:(?:^|[^.\w\n]|\b(?:globalThis|window|self|undici)\.)fetch|\b(?:axios(?:\.(?:get|post|put|patch|delete|head|options|request))?|got|needle|http\.get|https\.get|request))\s*\(\s*(?:req|request)\.(?:query|params|body)|\baxios(?:\.(?:get|post|put|patch|delete|head|options|request))?\s*\(\s*\{[^{}]*\burl\s*:\s*(?:req|request)\.(?:query|params|body)",
         None,
         "The server fetches a URL taken from the request, so users can reach internal services (SSRF).",
         "Allow only known hosts, block private and link-local addresses, and never pass the raw URL through."

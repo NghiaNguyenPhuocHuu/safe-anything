@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Code: `code.ssrf` now also reports `fetch(request.query...)` and `axios.get(request.params...)`, the Express `request` name. `fetch(req.query...)` already counted. A fixed URL stays quiet.
-- Code: `code.path-traversal` now also reports `readFile(request.query...)` and `sendFile(request.params...)`. `req.query` already counted. A fixed path stays quiet.
+- Code: `code.ssrf` now also reports `fetch(request.query...)` and `axios.get(request.params...)`, the Express `request` name. `fetch(req.query...)` already counted. A fixed URL stays quiet. So does a method of your own that is called `fetch`, such as `users.fetch(req.params.id)`.
+- Code: `code.path-traversal` now also reports `readFile(request.query...)` and `sendFile(request.params...)`. `req.query` already counted. A fixed path stays quiet. So does a method of your own that is called `download`, such as `files.download(req.params.id)`; `res.download(...)` still counts.
 - Code: `code.ssrf` now also reports `requests.get(request.data[...])`. Flask `request.data` is the raw body; `request.args` already counted. A fixed URL stays quiet.
 - Code: `code.path-traversal` now also reports `File.ReadAllText(Request.Form[...])`. `Request.Query` already counted. A fixed path stays quiet.
 - Code: `code.ssrf` now also reports `GetStringAsync(Request.Form[...])`. `Request.Query` already counted. A fixed URL stays quiet.
