@@ -1031,7 +1031,7 @@ pub static RULES: &[Rule] = &[
         "code.path-traversal",
         High,
         cs,
-        r"\b(?:File|System\.IO\.File)\.(?:ReadAllText|ReadAllBytes|ReadAllLines|OpenRead|Open|WriteAllText|WriteAllBytes|Delete)\s*\(\s*(?:Request|request)\.(?:QueryString|Query)\b",
+        r"\b(?:File|System\.IO\.File)\.(?:ReadAllText|ReadAllBytes|ReadAllLines|OpenRead|Open|WriteAllText|WriteAllBytes|Delete)\s*\(\s*(?:Request|request)\.(?:QueryString|Query|Form)\b",
         None,
         "A file path comes straight from the request, so ../ can reach any file on the server (path traversal).",
         "Resolve the path against a fixed base directory and reject results outside it, or map ids to known files."
