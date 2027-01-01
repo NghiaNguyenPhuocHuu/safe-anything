@@ -636,3 +636,6 @@ api/yaml_full_load.py:2 code.unsafe-deserialization
 web/ssrf_request.js:1 code.ssrf
 web/ssrf_request.js:2 code.ssrf
 web/ssrf_request.js:3 code.ssrf
+web/path_request.js:1 code.path-traversal
+web/path_request.js:2 code.path-traversal
+web/path_request.js:3 code.path-traversal
