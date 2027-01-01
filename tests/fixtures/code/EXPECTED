@@ -645,3 +645,6 @@ api/ssrf_request_data.py:3 code.ssrf
 api/PathForm.cs:1 code.path-traversal
 api/PathForm.cs:2 code.path-traversal
 api/PathForm.cs:3 code.path-traversal
+api/SsrfForm.cs:1 code.ssrf
+api/SsrfForm.cs:2 code.ssrf
+api/SsrfForm.cs:3 code.ssrf
