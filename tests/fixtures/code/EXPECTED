@@ -639,3 +639,6 @@ web/ssrf_request.js:3 code.ssrf
 web/path_request.js:1 code.path-traversal
 web/path_request.js:2 code.path-traversal
 web/path_request.js:3 code.path-traversal
+api/ssrf_request_data.py:1 code.ssrf
+api/ssrf_request_data.py:2 code.ssrf
+api/ssrf_request_data.py:3 code.ssrf
